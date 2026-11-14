@@ -5677,129 +5677,52 @@ li.checked::marker { content: &quot;\2612&quot;; }
                    <string>Master Servers</string>
                   </property>
                   <layout class="QGridLayout" name="gridLayout_37">
-                   <item row="1" column="3">
-                    <spacer name="horizontalSpacer_9">
-                     <property name="orientation">
-                      <enum>Qt::Orientation::Horizontal</enum>
-                     </property>
-                     <property name="sizeHint" stdset="0">
-                      <size>
-                       <width>20</width>
-                       <height>40</height>
-                      </size>
-                     </property>
-                    </spacer>
-                   </item>
-                   <item row="0" column="0" colspan="10">
-                    <widget class="QTableWidget" name="MasterServersTable">
-                     <property name="sizeAdjustPolicy">
-                      <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustIgnored</enum>
-                     </property>
-                     <property name="editTriggers">
-                      <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
-                     </property>
-                     <property name="selectionBehavior">
-                      <enum>QAbstractItemView::SelectionBehavior::SelectItems</enum>
-                     </property>
-                     <attribute name="verticalHeaderVisible">
-                      <bool>false</bool>
-                     </attribute>
-                     <row>
-                      <property name="text">
-                       <string/>
-                      </property>
-                     </row>
-                     <row>
-                      <property name="text">
-                       <string/>
-                      </property>
-                     </row>
-                     <column>
-                      <property name="text">
-                       <string>Name</string>
-                      </property>
-                     </column>
-                     <column>
-                      <property name="text">
-                       <string>URL</string>
-                      </property>
-                     </column>
-                     <column>
-                      <property name="text">
-                       <string>API</string>
-                      </property>
-                     </column>
-                     <item row="0" column="0">
-                      <property name="text">
-                       <string>STJr</string>
-                      </property>
-                      <property name="textAlignment">
-                       <set>AlignCenter</set>
-                      </property>
-                     </item>
-                     <item row="0" column="1">
-                      <property name="text">
-                       <string>http://mb.srb2.org/MS/0</string>
-                      </property>
-                      <property name="textAlignment">
-                       <set>AlignCenter</set>
-                      </property>
-                     </item>
-                     <item row="0" column="2">
-                      <property name="text">
-                       <string>v1</string>
-                      </property>
-                      <property name="textAlignment">
-                       <set>AlignCenter</set>
-                      </property>
-                      <property name="flags">
-                       <set>ItemIsSelectable|ItemIsEnabled</set>
-                      </property>
-                     </item>
-                     <item row="1" column="0">
-                      <property name="text">
-                       <string>Kart Krew</string>
-                      </property>
-                      <property name="textAlignment">
-                       <set>AlignCenter</set>
-                      </property>
-                     </item>
-                     <item row="1" column="1">
-                      <property name="text">
-                       <string>https://ms.kartkrew.org/ms/api/games/SRB2Kart/</string>
-                      </property>
-                      <property name="textAlignment">
-                       <set>AlignCenter</set>
-                      </property>
-                     </item>
-                     <item row="1" column="2">
-                      <property name="text">
-                       <string>kartv2</string>
-                      </property>
-                      <property name="textAlignment">
-                       <set>AlignCenter</set>
-                      </property>
-                     </item>
-                    </widget>
-                   </item>
-                   <item row="1" column="1">
-                    <widget class="QPushButton" name="MSMoveUpButton">
-                     <property name="toolTip">
-                      <string>Move up</string>
-                     </property>
+                   <item row="1" column="6">
+                    <widget class="QPushButton" name="MSListSaveButton">
                      <property name="text">
                       <string/>
                      </property>
                      <property name="icon">
                       <iconset resource="../ll.qrc">
-                       <normaloff>:/assets/img/icons/go-up.png</normaloff>:/assets/img/icons/go-up.png</iconset>
+                       <normaloff>:/assets/img/icons/document-save.png</normaloff>:/assets/img/icons/document-save.png</iconset>
                      </property>
                      <property name="flat">
                       <bool>true</bool>
                      </property>
                     </widget>
                    </item>
-                   <item row="1" column="9">
+                   <item row="0" column="0" colspan="8">
+                    <widget class="QTableView" name="MasterServersTable">
+                     <property name="sizeAdjustPolicy">
+                      <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustIgnored</enum>
+                     </property>
+                     <property name="editTriggers">
+                      <set>QAbstractItemView::EditTrigger::DoubleClicked</set>
+                     </property>
+                     <property name="dragDropOverwriteMode">
+                      <bool>false</bool>
+                     </property>
+                     <property name="dragDropMode">
+                      <enum>QAbstractItemView::DragDropMode::InternalMove</enum>
+                     </property>
+                     <property name="defaultDropAction">
+                      <enum>Qt::DropAction::MoveAction</enum>
+                     </property>
+                     <property name="alternatingRowColors">
+                      <bool>true</bool>
+                     </property>
+                     <property name="selectionMode">
+                      <enum>QAbstractItemView::SelectionMode::MultiSelection</enum>
+                     </property>
+                     <property name="selectionBehavior">
+                      <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
+                     </property>
+                     <attribute name="verticalHeaderDefaultSectionSize">
+                      <number>28</number>
+                     </attribute>
+                    </widget>
+                   </item>
+                   <item row="1" column="7">
                     <widget class="QPushButton" name="MSRemoveButton">
                      <property name="toolTip">
                       <string>Remove selected Master Server</string>
@@ -5816,21 +5739,20 @@ li.checked::marker { content: &quot;\2612&quot;; }
                      </property>
                     </widget>
                    </item>
-                   <item row="1" column="8">
-                    <widget class="QPushButton" name="MSListSaveButton">
-                     <property name="text">
-                      <string/>
+                   <item row="1" column="1">
+                    <spacer name="horizontalSpacer_9">
+                     <property name="orientation">
+                      <enum>Qt::Orientation::Horizontal</enum>
                      </property>
-                     <property name="icon">
-                      <iconset resource="../ll.qrc">
-                       <normaloff>:/assets/img/icons/document-save.png</normaloff>:/assets/img/icons/document-save.png</iconset>
+                     <property name="sizeHint" stdset="0">
+                      <size>
+                       <width>20</width>
+                       <height>40</height>
+                      </size>
                      </property>
-                     <property name="flat">
-                      <bool>true</bool>
-                     </property>
-                    </widget>
+                    </spacer>
                    </item>
-                   <item row="1" column="7">
+                   <item row="1" column="5">
                     <widget class="QPushButton" name="MSAddButton">
                      <property name="toolTip">
                       <string>Add Master Server</string>
@@ -5841,23 +5763,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                      <property name="icon">
                       <iconset resource="../ll.qrc">
                        <normaloff>:/assets/img/icons/list-add.png</normaloff>:/assets/img/icons/list-add.png</iconset>
-                     </property>
-                     <property name="flat">
-                      <bool>true</bool>
-                     </property>
-                    </widget>
-                   </item>
-                   <item row="1" column="2">
-                    <widget class="QPushButton" name="MSMoveDownButton">
-                     <property name="toolTip">
-                      <string>Move down</string>
-                     </property>
-                     <property name="text">
-                      <string/>
-                     </property>
-                     <property name="icon">
-                      <iconset resource="../ll.qrc">
-                       <normaloff>:/assets/img/icons/go-down.png</normaloff>:/assets/img/icons/go-down.png</iconset>
                      </property>
                      <property name="flat">
                       <bool>true</bool>

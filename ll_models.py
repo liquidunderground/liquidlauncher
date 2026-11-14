@@ -3,6 +3,40 @@ from PySide6.QtCore import Qt
 
 import networking.ms_query as ms_query
 
+MASTER_SERVER_TYPES = {
+    "snitch": ms_query.SnitchV1MasterServer,
+    "v1": ms_query.SRB2HTTPMasterServer,
+    "kartv2": ms_query.SRB2KartMasterServer,
+}
+
+MASTER_SERVER_APIS = (
+    ("LiquidMS Snitch", "snitch"),
+    ("SRB2 MS", "v1"),
+    ("SRB2Kart/Ring Racers MS", "kartv2"),
+)
+
+DEFAULT_MASTER_SERVER = {
+    "servername": "weissblatt.cc Snitch",
+    "url": "https://ms.weissblatt.cc/liquidms/snitch/",
+    "api": "snitch",
+}
+
+MASTER_SERVER_ROWS_MIME = "application/x-liquidlauncher-master-server-rows"
+
+def make_master_server(data):
+    if isinstance(data, ms_query.MasterServer):
+        return data
+
+    values = dict(data)
+    api = str(values.get("api", "")).lower()
+    server_type = MASTER_SERVER_TYPES.get(api)
+    if server_type is None:
+        raise ValueError(f"Unknown master server API: {api!r}")
+
+    values["api"] = api
+    return server_type(**values)
+
+
 class MasterServerAPIDelegate(QtWidgets.QItemDelegate):
 
     def __init__(self, parent=None):
@@ -10,14 +44,19 @@ class MasterServerAPIDelegate(QtWidgets.QItemDelegate):
 
     def createEditor(self, parent, option, index):
         w_api = QtWidgets.QComboBox(parent)
-        
-        w_api.addItem("LiquidMS Snitch", "snitch")
-        w_api.addItem("SRB2 MS", "v1")
-        w_api.addItem("SRB2Kart/Ring Racers MS", "kartv2")
-        
-        #w_api.setCurrentIndex(twi_api.findData(api))
+
+        for label, api in MASTER_SERVER_APIS:
+            w_api.addItem(label, api)
 
         return w_api
+
+    def setEditorData(self, editor, index):
+        api = index.data(Qt.ItemDataRole.EditRole)
+        position = editor.findData(api)
+        editor.setCurrentIndex(position if position >= 0 else 0)
+
+    def setModelData(self, editor, model, index):
+        model.setData(index, editor.currentData(), Qt.ItemDataRole.EditRole)
 
 class MasterServerTableModel(QtCore.QAbstractTableModel):
     """ This class displays a table towards Qt,
@@ -45,31 +84,19 @@ class MasterServerTableModel(QtCore.QAbstractTableModel):
         pass
     
     def export(self):
-        out = []
-
-
-        for ms in self.master_servers:
-            out.append( {k:v for k,v in ms.__dict__.items() if k not in ["netgames", "rooms"]})
-        
-        print(f"MSMODEL EXPORT: {out}")
-
-        return out
+        return [
+            {field: getattr(ms, field) for field in self.column_fields}
+            for ms in self.master_servers
+        ]
 
     def insertMasterserver(self, row, mserver):
+        master_server = make_master_server(mserver)
+        row = max(0, min(row, len(self.master_servers)))
 
-        if issubclass(type(mserver), ms_query.MasterServer):
-            self.master_servers.insert(row, mserver)
-        else:
-            match mserver["api"].lower():
-                case "v1":
-                    self.master_servers.insert(row, ms_query.SRB2HTTPMasterServer(**mserver) )
-                case "kartv2":
-                    self.master_servers.insert(row, ms_query.SRB2KartMasterServer(**mserver) )
-                case "snitch":
-                    self.master_servers.insert(row, ms_query.SnitchV1MasterServer(**mserver) )
-        
+        self.beginInsertRows(QtCore.QModelIndex(), row, row)
+        self.master_servers.insert(row, master_server)
         self.netgame_table_models.insert(row, NetgameTableModel())
-        self.layoutChanged.emit()
+        self.endInsertRows()
 
     def appendMasterserver(self, mserver):
         last_row = self.rowCount()
@@ -88,13 +115,16 @@ class MasterServerTableModel(QtCore.QAbstractTableModel):
 
     def insertRows(self, position, rows=1, index=QtCore.QModelIndex()):
         """ Insert a row into the model. """
+        if rows <= 0:
+            return False
+
+        position = max(0, min(position, len(self.master_servers)))
         self.beginInsertRows(QtCore.QModelIndex(), position, position + rows - 1)
 
-        for row in range(position, position+rows):
-
-            self.master_servers.insert(row, {"servername": "", "url": "", "api": "v1", "netgames": NetgameTableModel()})
+        for offset in range(rows):
+            row = position + offset
+            self.master_servers.insert(row, make_master_server(DEFAULT_MASTER_SERVER))
             self.netgame_table_models.insert(row, NetgameTableModel())
-            #self.master_servers.insert(position + row, {"mserver": ms_query.MasterServer(), "netgames": NetgameTableModel()})
 
         self.endInsertRows()
         return True
@@ -110,20 +140,39 @@ class MasterServerTableModel(QtCore.QAbstractTableModel):
         if not 0 <= index.row() < len(self.master_servers):
             return None
 
-        if role == Qt.ItemDataRole.DisplayRole:
-            name = self.master_servers[index.row()].servername
-            ms = self.master_servers[index.row()].url
-            api = self.master_servers[index.row()].api
+        if not 0 <= index.column() < len(self.column_fields):
+            return None
 
-            if index.column() == 0:
-                return name
-            elif index.column() == 1:
-                return ms
-            elif index.column() == 2:
-                return api
+        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
+            field = self.column_fields[index.column()]
+            return getattr(self.master_servers[index.row()], field, None)
 
         return None
-    
+
+    def flags(self, index):
+        if not index.isValid():
+            return Qt.ItemFlag.ItemIsDropEnabled
+
+        flags = super().flags(index)
+        if 0 <= index.column() < len(self.column_fields):
+            flags |= Qt.ItemFlag.ItemIsEditable
+            flags |= Qt.ItemFlag.ItemIsDragEnabled
+        return flags
+
+    def supportedDropActions(self):
+        return Qt.DropAction.MoveAction
+
+    def supportedDragActions(self):
+        return Qt.DropAction.MoveAction
+
+    def mimeTypes(self):
+        return [MASTER_SERVER_ROWS_MIME]
+
+    def mimeData(self, indexes):
+        data = QtCore.QMimeData()
+        data.setData(MASTER_SERVER_ROWS_MIME, b"")
+        return data
+
     def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
         """ Adjust the data (set it to <value>) depending on the given
             index and role.
@@ -134,39 +183,85 @@ class MasterServerTableModel(QtCore.QAbstractTableModel):
         if role != Qt.ItemDataRole.EditRole:
             return False
 
-        if index.isValid() and 0 <= index.row() < len(self.master_servers):
-            ms = self.master_servers[index.row()]
-            
-            if index.column() == 0:
-                ms.servername = value
-            elif index.column() == 1:
-                ms.address = value
-            elif index.column() == 2:
-                ms.api = value
-                match ms.api.lower():
-                    case "v1":
-                        ms.__class__ = ms_query.SRB2HTTPMasterServer
-                    case "kartv2":
-                        ms.__class__ = ms_query.SRB2KartMasterServer
-                    case "snitch":
-                        ms.__class__ = ms_query.SnitchV1MasterServer
-                    case _:
-                        ms.__class__ = ms_query.MasterServer
-            else:
+        if not index.isValid() or not 0 <= index.row() < len(self.master_servers):
+            return False
+
+        if not 0 <= index.column() < len(self.column_fields):
+            return False
+
+        ms = self.master_servers[index.row()]
+
+        if index.column() == 0:
+            ms.servername = value
+        elif index.column() == 1:
+            ms.url = value
+        elif index.column() == 2:
+            api = str(value).lower()
+            server_type = MASTER_SERVER_TYPES.get(api)
+            if server_type is None:
                 return False
+            ms.api = api
+            ms.__class__ = server_type
 
-            self.dataChanged.emit(index, index, 0)
-            return True
-
-        return False
+        self.dataChanged.emit(index, index, [])
+        return True
 
     def removeRows(self, row, count, parent=QtCore.QModelIndex()):
+        if row < 0 or count <= 0 or row >= len(self.master_servers):
+            return False
+
+        count = min(count, len(self.master_servers) - row)
+        self.beginRemoveRows(QtCore.QModelIndex(), row, row + count - 1)
         self.master_servers[row:(row+count)] = []
         self.netgame_table_models[row:(row+count)] = []
-        self.layoutChanged.emit()
+        self.endRemoveRows()
+        return True
 
     def removeRow(self, row, parent=QtCore.QModelIndex()):
-        self.removeRows(row,1,parent)
+        return self.removeRows(row,1,parent)
+
+    def moveRows(self, sourceParent, sourceRow, count, destinationParent, destinationChild):
+        if sourceParent.isValid() or destinationParent.isValid():
+            return False
+
+        if count <= 0 or sourceRow < 0:
+            return False
+
+        if sourceRow + count > len(self.master_servers):
+            return False
+
+        if destinationChild < 0 or destinationChild > len(self.master_servers):
+            return False
+
+        if sourceRow <= destinationChild <= sourceRow + count:
+            return False
+
+        if not self.beginMoveRows(
+            sourceParent,
+            sourceRow,
+            sourceRow + count - 1,
+            destinationParent,
+            destinationChild,
+        ):
+            return False
+
+        insert_at = (
+            destinationChild - count
+            if destinationChild > sourceRow
+            else destinationChild
+        )
+
+        moved_servers = self.master_servers[sourceRow:sourceRow + count]
+        moved_models = self.netgame_table_models[sourceRow:sourceRow + count]
+
+        del self.master_servers[sourceRow:sourceRow + count]
+        del self.netgame_table_models[sourceRow:sourceRow + count]
+
+        self.master_servers[insert_at:insert_at] = moved_servers
+        self.netgame_table_models[insert_at:insert_at] = moved_models
+
+        self.endMoveRows()
+        return True
 
     def headerData(self, section, orientation, role):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
@@ -232,38 +327,16 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
 
         if role == Qt.ItemDataRole.DisplayRole:
             
+            netgame = self.netgames[index.row()]
             ng = self.netgames[index.row()]
 
             if index.column() == 0:   # Status icon
                 return self.i_status_idle
             elif index.column() in self.headers:
-                #return netgame.__dict__[["status", "name", "gametype", "version", "room", "origin"][index.column()]]
-                return ["status", "name", "gametype", "version", "room", "origin"][index.column()]
+                return netgame.__dict__[["status", "name", "gametype", "version", "room", "origin"][index.column()]]
+                #return ["status", "name", "gametype", "version", "room", "origin"][index.column()]
 
         return None
-    
-    def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
-        """ Adjust the data (set it to <value>) depending on the given
-            index and role.
-        """
-        if role != Qt.ItemDataRole.EditRole:
-            return False
-
-        if index.isValid() and 0 <= index.row() < len(self.netgames):
-            ms = self.netgames[index.row()]
-            if index.column() == 0:
-                ms["name"] = value
-            elif index.column() == 1:
-                ms["address"] = value
-            elif index.column() == 2:
-                ms["api"] = value
-            else:
-                return False
-
-            self.dataChanged.emit(index, index, 0)
-            return True
-
-        return False
 
     def headerData(self, section, orientation, role):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
@@ -281,6 +354,7 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
 class GamefileListModel(QtCore.QAbstractListModel):
 
     def __init__(self, parent, files=None, *args):
+        super(GamefileListModel, self).__init__(parent=parent)
 
         self.files = files or []
 
