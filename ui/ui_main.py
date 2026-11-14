@@ -22,9 +22,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QApplicat
     QLineEdit, QListView, QListWidget, QListWidgetItem,
     QMainWindow, QPlainTextEdit, QPushButton, QRadioButton,
     QScrollArea, QSizePolicy, QSpacerItem, QSpinBox,
-    QSplitter, QStackedWidget, QTabWidget, QTableWidget,
-    QTableWidgetItem, QTextBrowser, QTextEdit, QToolButton,
-    QVBoxLayout, QWidget)
+    QSplitter, QStackedWidget, QTabWidget, QTableView,
+    QTableWidget, QTableWidgetItem, QTextBrowser, QTextEdit,
+    QToolButton, QVBoxLayout, QWidget)
 import ll_rc
 import ll_rc
 import ll_rc
@@ -2880,86 +2880,44 @@ class Ui_MainWindow(object):
         self.groupBox_17.setObjectName(u"groupBox_17")
         self.gridLayout_37 = QGridLayout(self.groupBox_17)
         self.gridLayout_37.setObjectName(u"gridLayout_37")
-        self.horizontalSpacer_9 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.MSListSaveButton = QPushButton(self.groupBox_17)
+        self.MSListSaveButton.setObjectName(u"MSListSaveButton")
+        self.MSListSaveButton.setIcon(icon8)
+        self.MSListSaveButton.setFlat(True)
 
-        self.gridLayout_37.addItem(self.horizontalSpacer_9, 1, 3, 1, 1)
+        self.gridLayout_37.addWidget(self.MSListSaveButton, 1, 6, 1, 1)
 
-        self.MasterServersTable = QTableWidget(self.groupBox_17)
-        if (self.MasterServersTable.columnCount() < 3):
-            self.MasterServersTable.setColumnCount(3)
-        __qtablewidgetitem16 = QTableWidgetItem()
-        self.MasterServersTable.setHorizontalHeaderItem(0, __qtablewidgetitem16)
-        __qtablewidgetitem17 = QTableWidgetItem()
-        self.MasterServersTable.setHorizontalHeaderItem(1, __qtablewidgetitem17)
-        __qtablewidgetitem18 = QTableWidgetItem()
-        self.MasterServersTable.setHorizontalHeaderItem(2, __qtablewidgetitem18)
-        if (self.MasterServersTable.rowCount() < 2):
-            self.MasterServersTable.setRowCount(2)
-        __qtablewidgetitem19 = QTableWidgetItem()
-        self.MasterServersTable.setVerticalHeaderItem(0, __qtablewidgetitem19)
-        __qtablewidgetitem20 = QTableWidgetItem()
-        self.MasterServersTable.setVerticalHeaderItem(1, __qtablewidgetitem20)
-        __qtablewidgetitem21 = QTableWidgetItem()
-        __qtablewidgetitem21.setTextAlignment(Qt.AlignCenter);
-        self.MasterServersTable.setItem(0, 0, __qtablewidgetitem21)
-        __qtablewidgetitem22 = QTableWidgetItem()
-        __qtablewidgetitem22.setTextAlignment(Qt.AlignCenter);
-        self.MasterServersTable.setItem(0, 1, __qtablewidgetitem22)
-        __qtablewidgetitem23 = QTableWidgetItem()
-        __qtablewidgetitem23.setTextAlignment(Qt.AlignCenter);
-        __qtablewidgetitem23.setFlags(Qt.ItemIsSelectable|Qt.ItemIsEnabled);
-        self.MasterServersTable.setItem(0, 2, __qtablewidgetitem23)
-        __qtablewidgetitem24 = QTableWidgetItem()
-        __qtablewidgetitem24.setTextAlignment(Qt.AlignCenter);
-        self.MasterServersTable.setItem(1, 0, __qtablewidgetitem24)
-        __qtablewidgetitem25 = QTableWidgetItem()
-        __qtablewidgetitem25.setTextAlignment(Qt.AlignCenter);
-        self.MasterServersTable.setItem(1, 1, __qtablewidgetitem25)
-        __qtablewidgetitem26 = QTableWidgetItem()
-        __qtablewidgetitem26.setTextAlignment(Qt.AlignCenter);
-        self.MasterServersTable.setItem(1, 2, __qtablewidgetitem26)
+        self.MasterServersTable = QTableView(self.groupBox_17)
         self.MasterServersTable.setObjectName(u"MasterServersTable")
         self.MasterServersTable.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
-        self.MasterServersTable.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.MasterServersTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
-        self.MasterServersTable.verticalHeader().setVisible(False)
+        self.MasterServersTable.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked)
+        self.MasterServersTable.setDragDropOverwriteMode(False)
+        self.MasterServersTable.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.MasterServersTable.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.MasterServersTable.setAlternatingRowColors(True)
+        self.MasterServersTable.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
+        self.MasterServersTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.MasterServersTable.verticalHeader().setDefaultSectionSize(28)
 
-        self.gridLayout_37.addWidget(self.MasterServersTable, 0, 0, 1, 10)
-
-        self.MSMoveUpButton = QPushButton(self.groupBox_17)
-        self.MSMoveUpButton.setObjectName(u"MSMoveUpButton")
-        self.MSMoveUpButton.setIcon(icon16)
-        self.MSMoveUpButton.setFlat(True)
-
-        self.gridLayout_37.addWidget(self.MSMoveUpButton, 1, 1, 1, 1)
+        self.gridLayout_37.addWidget(self.MasterServersTable, 0, 0, 1, 8)
 
         self.MSRemoveButton = QPushButton(self.groupBox_17)
         self.MSRemoveButton.setObjectName(u"MSRemoveButton")
         self.MSRemoveButton.setIcon(icon5)
         self.MSRemoveButton.setFlat(True)
 
-        self.gridLayout_37.addWidget(self.MSRemoveButton, 1, 9, 1, 1)
+        self.gridLayout_37.addWidget(self.MSRemoveButton, 1, 7, 1, 1)
 
-        self.MSListSaveButton = QPushButton(self.groupBox_17)
-        self.MSListSaveButton.setObjectName(u"MSListSaveButton")
-        self.MSListSaveButton.setIcon(icon8)
-        self.MSListSaveButton.setFlat(True)
+        self.horizontalSpacer_9 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.gridLayout_37.addWidget(self.MSListSaveButton, 1, 8, 1, 1)
+        self.gridLayout_37.addItem(self.horizontalSpacer_9, 1, 1, 1, 1)
 
         self.MSAddButton = QPushButton(self.groupBox_17)
         self.MSAddButton.setObjectName(u"MSAddButton")
         self.MSAddButton.setIcon(icon6)
         self.MSAddButton.setFlat(True)
 
-        self.gridLayout_37.addWidget(self.MSAddButton, 1, 7, 1, 1)
-
-        self.MSMoveDownButton = QPushButton(self.groupBox_17)
-        self.MSMoveDownButton.setObjectName(u"MSMoveDownButton")
-        self.MSMoveDownButton.setIcon(icon15)
-        self.MSMoveDownButton.setFlat(True)
-
-        self.gridLayout_37.addWidget(self.MSMoveDownButton, 1, 2, 1, 1)
+        self.gridLayout_37.addWidget(self.MSAddButton, 1, 5, 1, 1)
 
 
         self.verticalLayout_29.addWidget(self.groupBox_17)
@@ -4074,46 +4032,15 @@ class Ui_MainWindow(object):
         self.SettingsTabList.setSortingEnabled(__sortingEnabled6)
 
         self.groupBox_17.setTitle(QCoreApplication.translate("MainWindow", u"Master Servers", None))
-        ___qtablewidgetitem15 = self.MasterServersTable.horizontalHeaderItem(0)
-        ___qtablewidgetitem15.setText(QCoreApplication.translate("MainWindow", u"Name", None));
-        ___qtablewidgetitem16 = self.MasterServersTable.horizontalHeaderItem(1)
-        ___qtablewidgetitem16.setText(QCoreApplication.translate("MainWindow", u"URL", None));
-        ___qtablewidgetitem17 = self.MasterServersTable.horizontalHeaderItem(2)
-        ___qtablewidgetitem17.setText(QCoreApplication.translate("MainWindow", u"API", None));
-
-        __sortingEnabled7 = self.MasterServersTable.isSortingEnabled()
-        self.MasterServersTable.setSortingEnabled(False)
-        ___qtablewidgetitem18 = self.MasterServersTable.item(0, 0)
-        ___qtablewidgetitem18.setText(QCoreApplication.translate("MainWindow", u"STJr", None));
-        ___qtablewidgetitem19 = self.MasterServersTable.item(0, 1)
-        ___qtablewidgetitem19.setText(QCoreApplication.translate("MainWindow", u"http://mb.srb2.org/MS/0", None));
-        ___qtablewidgetitem20 = self.MasterServersTable.item(0, 2)
-        ___qtablewidgetitem20.setText(QCoreApplication.translate("MainWindow", u"v1", None));
-        ___qtablewidgetitem21 = self.MasterServersTable.item(1, 0)
-        ___qtablewidgetitem21.setText(QCoreApplication.translate("MainWindow", u"Kart Krew", None));
-        ___qtablewidgetitem22 = self.MasterServersTable.item(1, 1)
-        ___qtablewidgetitem22.setText(QCoreApplication.translate("MainWindow", u"https://ms.kartkrew.org/ms/api/games/SRB2Kart/", None));
-        ___qtablewidgetitem23 = self.MasterServersTable.item(1, 2)
-        ___qtablewidgetitem23.setText(QCoreApplication.translate("MainWindow", u"kartv2", None));
-        self.MasterServersTable.setSortingEnabled(__sortingEnabled7)
-
-#if QT_CONFIG(tooltip)
-        self.MSMoveUpButton.setToolTip(QCoreApplication.translate("MainWindow", u"Move up", None))
-#endif // QT_CONFIG(tooltip)
-        self.MSMoveUpButton.setText("")
+        self.MSListSaveButton.setText("")
 #if QT_CONFIG(tooltip)
         self.MSRemoveButton.setToolTip(QCoreApplication.translate("MainWindow", u"Remove selected Master Server", None))
 #endif // QT_CONFIG(tooltip)
         self.MSRemoveButton.setText("")
-        self.MSListSaveButton.setText("")
 #if QT_CONFIG(tooltip)
         self.MSAddButton.setToolTip(QCoreApplication.translate("MainWindow", u"Add Master Server", None))
 #endif // QT_CONFIG(tooltip)
         self.MSAddButton.setText("")
-#if QT_CONFIG(tooltip)
-        self.MSMoveDownButton.setToolTip(QCoreApplication.translate("MainWindow", u"Move down", None))
-#endif // QT_CONFIG(tooltip)
-        self.MSMoveDownButton.setText("")
         self.groupBox_3.setTitle(QCoreApplication.translate("MainWindow", u"One-time snitch", None))
         self.SnitchdestCombobox.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Destination URL", None))
         self.label_24.setText(QCoreApplication.translate("MainWindow", u"Source", None))
@@ -4127,7 +4054,7 @@ class Ui_MainWindow(object):
         self.groupBox_8.setTitle(QCoreApplication.translate("MainWindow", u"RSS Feeds", None))
         self.RSSRemoveButton.setText("")
 
-        __sortingEnabled8 = self.RSSFeedList.isSortingEnabled()
+        __sortingEnabled7 = self.RSSFeedList.isSortingEnabled()
         self.RSSFeedList.setSortingEnabled(False)
         ___qlistwidgetitem16 = self.RSSFeedList.item(0)
         ___qlistwidgetitem16.setText(QCoreApplication.translate("MainWindow", u"https://srb2.org/feed", None));
@@ -4137,7 +4064,7 @@ class Ui_MainWindow(object):
         ___qlistwidgetitem18.setText(QCoreApplication.translate("MainWindow", u"https://srb2workshop.org/forums/-/index.rss", None));
         ___qlistwidgetitem19 = self.RSSFeedList.item(3)
         ___qlistwidgetitem19.setText(QCoreApplication.translate("MainWindow", u"https://www.sonicstadium.org/feed/", None));
-        self.RSSFeedList.setSortingEnabled(__sortingEnabled8)
+        self.RSSFeedList.setSortingEnabled(__sortingEnabled7)
 
         self.RSSMovedownButton.setText("")
         self.RSSAddButton.setText("")

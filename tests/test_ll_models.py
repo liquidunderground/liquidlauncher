@@ -1,0 +1,248 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+from PySide6 import QtCore, QtWidgets
+from PySide6.QtCore import Qt
+
+import networking.ms_query as ms_query
+from ll_config import GeneralConfig
+from ll_models import (
+    DEFAULT_MASTER_SERVER,
+    MASTER_SERVER_ROWS_MIME,
+    MASTER_SERVER_TYPES,
+    MasterServerAPIDelegate,
+    MasterServerTableModel,
+    make_master_server,
+)
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    app = QtWidgets.QApplication.instance()
+    if app is None:
+        app = QtWidgets.QApplication([])
+    yield app
+
+
+def test_insert_rows_uses_snitch_default(qapp):
+    model = MasterServerTableModel()
+
+    assert model.insertRows(0, 2)
+    assert model.rowCount() == 2
+    assert len(model.netgame_table_models) == 2
+    assert isinstance(model.getMasterserverByRow(0), ms_query.SnitchV1MasterServer)
+    assert model.data(model.index(0, 0)) == DEFAULT_MASTER_SERVER["servername"]
+    assert model.data(model.index(0, 1)) == DEFAULT_MASTER_SERVER["url"]
+    assert model.data(model.index(0, 2)) == DEFAULT_MASTER_SERVER["api"]
+    assert model.flags(model.index(0, 0)) & Qt.ItemFlag.ItemIsEditable
+    assert model.export()[0] == DEFAULT_MASTER_SERVER
+
+
+@pytest.mark.parametrize("api", sorted(MASTER_SERVER_TYPES))
+def test_append_creates_correct_type(qapp, api):
+    model = MasterServerTableModel()
+
+    model.appendMasterserver(
+        {
+            "servername": api,
+            "url": f"https://example.test/{api}",
+            "api": api,
+        }
+    )
+
+    assert isinstance(model.getMasterserverByRow(0), MASTER_SERVER_TYPES[api])
+    assert len(model.netgame_table_models) == 1
+
+
+def test_set_data_edits_fields_and_api_type(qapp):
+    model = MasterServerTableModel()
+    model.appendMasterserver(dict(DEFAULT_MASTER_SERVER))
+    row = 0
+
+    assert model.setData(model.index(row, 0), "edited")
+    assert model.setData(model.index(row, 1), "https://edited.test/")
+    assert model.setData(model.index(row, 2), "v1")
+
+    server = model.getMasterserverByRow(row)
+    assert server.servername == "edited"
+    assert server.url == "https://edited.test/"
+    assert server.api == "v1"
+    assert isinstance(server, ms_query.SRB2HTTPMasterServer)
+    assert model.export()[row] == {
+        "servername": "edited",
+        "url": "https://edited.test/",
+        "api": "v1",
+    }
+
+
+def test_unknown_api_does_not_mutate_row(qapp):
+    model = MasterServerTableModel()
+    model.appendMasterserver(dict(DEFAULT_MASTER_SERVER))
+
+    assert not model.setData(model.index(0, 2), "bogus")
+    assert model.getMasterserverByRow(0).api == "snitch"
+    assert isinstance(model.getMasterserverByRow(0), ms_query.SnitchV1MasterServer)
+    assert len(model.master_servers) == len(model.netgame_table_models) == 1
+
+    with pytest.raises(ValueError):
+        make_master_server({"servername": "bad", "url": "https://bad.test/", "api": "bogus"})
+
+
+def test_api_delegate_round_trips(qapp):
+    model = MasterServerTableModel()
+    model.appendMasterserver(dict(DEFAULT_MASTER_SERVER))
+    delegate = MasterServerAPIDelegate()
+    index = model.index(0, 2)
+
+    editor = delegate.createEditor(None, None, index)
+    delegate.setEditorData(editor, index)
+    assert editor.currentData() == "snitch"
+
+    editor.setCurrentIndex(editor.findData("kartv2"))
+    delegate.setModelData(editor, model, index)
+
+    assert model.getMasterserverByRow(0).api == "kartv2"
+    assert isinstance(model.getMasterserverByRow(0), ms_query.SRB2KartMasterServer)
+
+
+def test_export_round_trips_through_config(qapp, tmp_path):
+    model = MasterServerTableModel()
+    for api in sorted(MASTER_SERVER_TYPES):
+        model.appendMasterserver(
+            {
+                "servername": api,
+                "url": f"https://example.test/{api}",
+                "api": api,
+            }
+        )
+
+    exported = model.export()
+    config = GeneralConfig(base_dir=tmp_path)
+    config.save_master_servers(exported)
+
+    assert config.load_master_servers() == exported
+
+
+def _make_numbered_model(count):
+    model = MasterServerTableModel()
+    for row in range(count):
+        model.appendMasterserver(
+            {
+                "servername": f"S{row}",
+                "url": f"https://example.test/{row}",
+                "api": "snitch",
+            }
+        )
+    return model
+
+
+def _apply_qt_noncontiguous_drop(model, selected_rows, destination):
+    selected_servers = [model.master_servers[row] for row in sorted(selected_rows)]
+
+    drop_row = destination
+    for server in selected_servers:
+        source_row = model.master_servers.index(server)
+        if drop_row != source_row and drop_row != source_row + 1:
+            assert model.moveRow(
+                QtCore.QModelIndex(),
+                source_row,
+                QtCore.QModelIndex(),
+                drop_row,
+            )
+        drop_row = model.master_servers.index(server) + 1
+
+
+def test_master_server_drag_drop_flags_and_mime(qapp):
+    model = _make_numbered_model(1)
+
+    assert model.flags(QtCore.QModelIndex()) & Qt.ItemFlag.ItemIsDropEnabled
+
+    for column in range(3):
+        flags = model.flags(model.index(0, column))
+        assert flags & Qt.ItemFlag.ItemIsEditable
+        assert flags & Qt.ItemFlag.ItemIsDragEnabled
+        assert not flags & Qt.ItemFlag.ItemIsDropEnabled
+
+    assert model.supportedDragActions() == Qt.DropAction.MoveAction
+    assert model.supportedDropActions() == Qt.DropAction.MoveAction
+    assert model.mimeTypes() == [MASTER_SERVER_ROWS_MIME]
+
+    mime_data = model.mimeData([model.index(0, 0)])
+    assert isinstance(mime_data, QtCore.QMimeData)
+    assert mime_data.hasFormat(MASTER_SERVER_ROWS_MIME)
+
+
+def test_move_rows_preserves_server_and_netgame_model_identity(qapp):
+    model = _make_numbered_model(4)
+    servers = list(model.master_servers)
+    netgame_models = list(model.netgame_table_models)
+
+    assert model.moveRows(
+        QtCore.QModelIndex(),
+        0,
+        2,
+        QtCore.QModelIndex(),
+        4,
+    )
+
+    assert model.master_servers == [servers[2], servers[3], servers[0], servers[1]]
+    assert model.netgame_table_models == [
+        netgame_models[2],
+        netgame_models[3],
+        netgame_models[0],
+        netgame_models[1],
+    ]
+    for new_row, original_row in enumerate((2, 3, 0, 1)):
+        assert model.master_servers[new_row] is servers[original_row]
+        assert model.netgame_table_models[new_row] is netgame_models[original_row]
+
+
+def test_move_rows_rejects_noop_and_invalid_moves(qapp):
+    model = _make_numbered_model(3)
+    servers = list(model.master_servers)
+    root = QtCore.QModelIndex()
+
+    assert not model.moveRows(root, 0, 1, root, 0)
+    assert not model.moveRows(root, 0, 1, root, 1)
+    assert not model.moveRows(root, 0, 0, root, 2)
+    assert not model.moveRows(root, -1, 1, root, 2)
+    assert not model.moveRows(root, 2, 2, root, 0)
+    assert not model.moveRows(root, 0, 1, root, 4)
+    assert not model.moveRows(model.index(0, 0), 0, 1, root, 2)
+    assert not model.moveRows(root, 0, 1, model.index(0, 0), 2)
+
+    assert model.master_servers == servers
+
+
+@pytest.mark.parametrize(
+    "selected_rows,destination,expected_order",
+    [
+        ([1, 3, 4], 7, [0, 2, 5, 6, 1, 3, 4]),
+        ([0, 3, 5], 2, [1, 0, 3, 5, 2, 4, 6]),
+        ([1, 2, 4], 3, [0, 1, 2, 4, 3, 5, 6]),
+        ([1, 4], 2, [0, 1, 4, 2, 3, 5, 6]),
+    ],
+)
+def test_noncontiguous_selection_collapses_into_block(
+    qapp,
+    selected_rows,
+    destination,
+    expected_order,
+):
+    model = _make_numbered_model(7)
+    servers = list(model.master_servers)
+    netgame_models = list(model.netgame_table_models)
+
+    _apply_qt_noncontiguous_drop(model, selected_rows, destination)
+
+    assert [int(server.servername[1:]) for server in model.master_servers] == expected_order
+    for new_row, original_row in enumerate(expected_order):
+        assert model.master_servers[new_row] is servers[original_row]
+        assert model.netgame_table_models[new_row] is netgame_models[original_row]
+
+    selected_positions = sorted(expected_order.index(row) for row in selected_rows)
+    assert selected_positions == list(
+        range(selected_positions[0], selected_positions[0] + len(selected_positions))
+    )
