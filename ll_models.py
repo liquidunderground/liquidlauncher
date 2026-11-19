@@ -304,6 +304,28 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
         last_row = self.rowCount()
         self.insertNetgame(last_row,netgame)
 
+    def removeRows(self, row, count, parent=QtCore.QModelIndex()):
+        if row < 0 or count <= 0 or row + count > len(self.netgames):
+            return False
+        self.beginRemoveRows(parent, row, row + count - 1)
+        del self.netgames[row:row + count]
+        self.endRemoveRows()
+        return True
+
+    def replaceNetgames(self, new_netgames):
+        self.beginResetModel()
+        self.netgames = new_netgames if new_netgames is not None else []
+        self.endResetModel()
+
+    def status_changed(self, key):
+        """Emit dataChanged for the status column of rows whose netgame matches *key*."""
+        for row in range(len(self.netgames)):
+            netgame = self.netgames[row]
+            if getattr(netgame, "key", None) == key:
+                top_left = self.index(row, 0)
+                bottom_right = self.index(row, 0)
+                self.dataChanged.emit(top_left, bottom_right)
+
     def getNetgameByIndex(self, index):
         return self.netgames[index.row()]
 
@@ -326,13 +348,17 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
             return None
 
         if role == Qt.ItemDataRole.DisplayRole:
-            
             netgame = self.netgames[index.row()]
-            ng = self.netgames[index.row()]
 
             if index.column() == 0:   # Status icon
+                status = getattr(netgame, "_status", None)
+                if status is not None and status.is_ready:
+                    return self.i_status_good
+                elif status is not None and status.has_error:
+                    return self.i_status_error
                 return self.i_status_idle
             elif index.column() in self.headers:
+                # Fall back to the original __dict__ lookup for metadata columns.
                 return netgame.__dict__[["status", "name", "gametype", "version", "room", "origin"][index.column()]]
                 #return ["status", "name", "gametype", "version", "room", "origin"][index.column()]
 
