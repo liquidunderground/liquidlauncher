@@ -7,6 +7,7 @@ import urllib.request
 import ipaddress
 
 from . import srb2query
+from .netgame_cache import NetgameKey
 from ll_info import http_headers as headers
 
 class Netgame():
@@ -17,10 +18,12 @@ class Netgame():
         self.ip = ipaddress.ip_address(ip)
         self.port = int(port)
 
+        self.key = NetgameKey.from_netgame(self)  # type: ignore[attr-defined]
         self.url = f"{self.ip}:{self.port}"
         if type(self.ip) == ipaddress.IPv6Address:
             self.url = f"[{self.ip}]:{self.port}"
-        
+
+        self._status: Optional[NetgameStatus] = None  # set later by cache integration
 
         self.serverinfo = None
         self.playerinfo = None
@@ -32,6 +35,15 @@ class Netgame():
         return self.url
 
     def get(self, key):
+        # If a shared status object is attached, proxy first.
+        if self._status is not None:
+            if key == "serverinfo":
+                return self._status.serverinfo
+            if key == "playerinfo":
+                return self._status.playerinfo
+            if key in ("http_source", "httpsource"):
+                return self._status.http_source
+
         try:
             if self.playerinfo != None and key in self.playerinfo.__dict__.keys():
                 return self.playerinfo.__dict__[key]

@@ -4,11 +4,9 @@ import platform
 import sys
 import shlex
 import webbrowser
-import toml
 from datetime import date
 from pathlib import Path
 
-import feedparser
 import subprocess32 as subprocess # Keep things drop-in
 from PySide6 import QtGui, QtCore, QtWidgets
 from PySide6.QtWidgets import QDialog, QFileDialog, QMenu, QInputDialog, QDialogButtonBox, QMessageBox
@@ -16,20 +14,19 @@ from PySide6.QtCore import Signal
 
 import char_text
 from ll_threading import *
+import ll_config
+import ll_models
 from networking.ms_query import Netgame
+from networking.netgame_cache import NetgameCache
 import networking.modsource as Modsource
 from ui.ui_main import *
 from ui.netgamedialog import NetgameDialog
 from ll_info import product_version as versionString
-from ll_info import http_headers, set_http_header
+from ll_info import set_http_header
 
-global_settings_file = os.path.join(os.getcwd(), ".liquidlauncher", "config.toml")
-
-# Guarantee config dirs
-if not os.path.isdir(os.path.join(os.getcwd(), ".liquidlauncher", "profiles")):
-    os.makedirs(os.path.join(os.getcwd(), ".liquidlauncher", "profiles"))
 
 class MainWindow(QMainWindow):
+    """
     # Emits instance of Mod() class from self.mods_list
     mod_description_sig = Signal(object)
     # Emits self.mods_list
@@ -43,6 +40,7 @@ class MainWindow(QMainWindow):
     download_mod_path_sig = Signal(str)
     # Emits URL for RSS query
     load_rss_sig = Signal(str)
+    """
     
 
     def __init__(self, app):
@@ -55,27 +53,27 @@ class MainWindow(QMainWindow):
         # Connect Table row updater
         ll_signalbus.netgame_update_finish.connect(self.netgame_update_finish)
         ll_signalbus.mod_list_fetch_finish.connect(self.add_mods_to_list)
+        ll_signalbus.netgame_list_fetch_finish.connect(self.on_server_list)
         ll_signalbus.alert.connect(lambda kwargs: self.alert(**kwargs))
+
         # Qt Models for UI sync
         self.rss_model = QtGui.QStandardItemModel()
+        self.ms_model = ll_models.MasterServerTableModel()
+        #self.ms_model = QtGui.QStandardItemModel()
+        # Each Master Server contains it's own Netgame Table. This points to the one currently used by the GUI
+        self.current_ms = None
+        self.current_netgame_table_model = ll_models.NetgameTableModel()
+        self.netgame_bookmark_model = ll_models.NetgameTableModel()
+        self.gamefiles_model = QtGui.QStandardItemModel()
+        # Qt Delegates for QWidgets within tables
+        self.ms_api_delegate = ll_models.MasterServerAPIDelegate()
+        # Shared live‑query cache – one NetgameStatus per physical endpoint.
+        self.netgame_cache = NetgameCache()
 
-        # Default Launcher settings. Profiles are sourced from .liquidlauncher/profiles
-        self.global_settings = {"current_profile": "default.toml",
-                                "current_ms":{
-                                    "url": "https://ms.weissblatt.cc/liquidms/snitch",
-                                    "api": "snitch",
-                                },
-                                "modsources": ["srb2mb_srb2","srb2mb_srb2_ports","srb2mb_srb2kart","srb2mb_drrr","netgame"],
-                                "rss": [
-                                    "https://liquidunderground.github.io/feed.rss",
-                                    "https://srb2.org/feed",
-                                    "https://www.sonicstadium.org/rss/5-all-sonic-news.xml/",
-                                    ],
-                                "devsettings": {
-                                    "http_user_agent": http_headers["User-Agent"],
-                                    "verbose_serverinfo": False,
-                                    },
-                                }
+        self.config_paths = ll_config.ConfigPaths.discover()
+        self.config = ll_config.GeneralConfig(self.config_paths)
+        self.profiles = ll_config.ProfileConfig(self.config_paths)
+        self.global_settings = self.config.default_settings()
         self.current_profile_settings = None
 
         self.ui = Ui_MainWindow()
@@ -84,9 +82,18 @@ class MainWindow(QMainWindow):
         self.app = app
         self.setWindowTitle("LiquidLauncher "+versionString)
 
+
         # Connect models
+        self.ui.BrowseNetgameTable.setModel(self.current_netgame_table_model)
+        self.ui.SavedNetgameTable.setModel(self.netgame_bookmark_model)
+        self.ui.MasterServersTable.setModel(self.ms_model)
+        self.ui.BrowseMSCombobox.setModel(self.ms_model)
         self.ui.RSSFeedCombobox.setModel(self.rss_model)
         self.ui.RSSFeedList.setModel(self.rss_model)
+        self.ui.GameFilesList.setModel(self.gamefiles_model)
+
+        # Connect delegates
+        self.ui.MasterServersTable.setItemDelegateForColumn(2, self.ms_api_delegate)
 
         # server ips stored internally so u don't dox people's ips if you're streaming or smth
         self.saved_server_ips = []
@@ -101,8 +108,8 @@ class MainWindow(QMainWindow):
         # Dict associating mod list widget items with mods:
         self.mods_list = {}
         
-        
 
+        """
         # Download mod multithreading
         self.mod_download_qthread = ModDownloader()
         self.mod_download_qthread.start()
@@ -127,6 +134,7 @@ class MainWindow(QMainWindow):
         self.ms_qthread.server_list_sig1.connect(self.on_server_list)
         self.ms_qthread.server_list_sig2.connect(self.ms_status_cb)
         self.ms_qthread.on_ms_rooms_sig.connect(self.on_ms_rooms)
+        """
         
         # load servers from file ===================================================== #
         # self.loadServerList()
@@ -156,13 +164,6 @@ class MainWindow(QMainWindow):
         # changed skin index ========================================================= #
         self.ui.PlayerSkinInput.currentIndexChanged.connect(self.change_skin_image)
 
-        # clear files list =========================================================== #
-        self.ui.GameFilesList.clear()
-
-        # clear servers list ========================================================= #
-        #self.ui.ServerList.clear()
-        self.ui.SavedNetgameTable.setRowCount(0)
-
         # (Dev) settings hooks ======================================================= #
         self.ui.SaveSettingsButton.clicked.connect(self.save_settings)
 
@@ -172,11 +173,6 @@ class MainWindow(QMainWindow):
         self.ui.MultiplayerTabButton.clicked.connect(lambda: self.change_main_tab(2))
         self.ui.HelpTabButton.clicked.connect(lambda: self.change_main_tab(3))
         self.ui.SettingsTabButton.clicked.connect(lambda: self.change_main_tab(4))
-
-        # Sidebar "tabs" ================================================================ #
-        self.ui.SingleplayerTabList.currentRowChanged.connect(self.ui.GameContentStackedWidget.setCurrentIndex)
-        self.ui.MultiplayerTabList.currentRowChanged.connect(self.ui.MultiplayerStackedWidget.setCurrentIndex)
-        self.ui.SettingsTabList.currentRowChanged.connect(self.ui.SettingsStackedWidget.setCurrentIndex)
 
         # profile buttons ======================================================= #
         self.ui.ProfilesAddButton.clicked.connect(self.add_profile)
@@ -262,9 +258,8 @@ class MainWindow(QMainWindow):
         self.ui.AddServerButton.clicked.connect(self.add_new_server_to_list)
         self.ui.JoinBookmarkButton.clicked.connect(self.join_selected_netgame_bookmark)
         self.ui.DeleteServerButton.clicked.connect(self.delete_selected_server)
-        self.ui.BrowseMSCombobox.currentTextChanged.connect(self.change_current_ms)
-        #self.ui.BrowseNetgameTable.itemDoubleClicked.connect(self.join_selected_netgame_browse)
-        self.ui.BrowseNetgameTable.itemDoubleClicked.connect(self.selected_netgame_info)
+        self.ui.BrowseMSCombobox.currentIndexChanged.connect(self.change_current_ms)
+        #self.ui.BrowseNetgameTable.itemDoubleClicked.connect(self.selected_netgame_info)
         self.ui.ModDirBrowseButton.clicked.connect(self.set_download_path)
         # Master Server list
         #self.ui.SavedNetgameTable.itemDoubleClicked.connect(self.join_selected_netgame_bookmark)
@@ -282,6 +277,15 @@ class MainWindow(QMainWindow):
         self.ui.BrowseNetgameTable.addAction(self.qicons["bookmark"], "Bookmark", self.bookmark_selected_netgames)
         self.ui.BrowseNetgameTable.addAction(self.qicons["about"], "Netgame Info", self.selected_netgame_info)
 
+        # Bookmark table actions
+        self.ui.SavedNetgameTable.addAction(self.qicons["view-refresh"],
+                                            "Refresh",
+                                            lambda: self.query_netgames([x for x in self.master_server_list
+                                                                            if str(x.get("ip")) == self.ui.SavedNetgameTable.item(self.ui.SavedNetgameTable.currentRow(), 2) and
+                                                                                x.get("port") == self.ui.SavedNetgameTable.item(self.ui.SavedNetgameTable.currentRow(), 3)
+                                                                        ])
+                                            )
+
         # Logfile viewer buttons ================================================ #
         self.ui.logfileOpenButton.clicked.connect(lambda: self.on_open_logfile(self.ui.logfileList.currentItem().text()))
         self.ui.logfileRefreshButton.clicked.connect(self.on_refresh_logfile)
@@ -297,29 +301,19 @@ class MainWindow(QMainWindow):
         self.ui.RSSArticleList.addAction(self.qicons["globe"], "Open in Browser", self.view_article_online)
         self.ui.RSSArticleList.addAction(self.qicons["view-refresh"], "Refresh", lambda: self.load_news(str(self.ui.RSSFeedCombobox.currentText())))
 
-        # modsources checkboxes ================================================================ #
-        #self.ui.ModsourceMBCheckbox.clicked.connect(self.update_modsources)
-        #self.ui.ModsourceWSBlueCheckbox.clicked.connect(self.update_modsources)
-        #self.ui.ModsourceWSRedCheckbox.clicked.connect(self.update_modsources)
-        #self.ui.ModsourceGamebananaCheckbox.clicked.connect(self.update_modsources)
-        #self.ui.ModsourceSkybaseCheckbox.clicked.connect(self.update_modsources)
         self.ui.UseragentInput.textChanged.connect(lambda x: set_http_header("User-Agent", x))
 
         from ll_cheats import run_cheat as run_cheat
         self.ui.CheatInput.returnPressed.connect(lambda: run_cheat(self.ui.CheatInput.text(),self.ui))
 
         # MS table buttons ======================================================== #
-        self.ui.MSAddButton.clicked.connect(self.add_new_ms_to_list)
+        self.ui.MSAddButton.clicked.connect(lambda: self.ms_model.appendMasterserver({"servername": "New Master Server", "url": "http://127.0.0.1/snitch", "api": "snitch"}))
         self.ui.MSRemoveButton.clicked.connect(self.remove_ms_from_list)
         self.ui.MSListSaveButton.clicked.connect(self.save_ms_list)
-        self.ui.MSMoveUpButton.clicked.connect(self.move_ms_up)
-        self.ui.MSMoveDownButton.clicked.connect(self.move_ms_down)
         self.ui.SnitchButton.clicked.connect(lambda: self.query_liquid_qthread.on_snitch(
-            self.ui.SnitchsrcCombobox.currentData(), self.ui.SnitchdestCombobox.currentText()))
+        self.ui.SnitchsrcCombobox.currentData(), self.ui.SnitchdestCombobox.currentText()))
 
         # RSS buttons ======================================================== #
-        self.ui.RSSMoveupButton.clicked.connect(self.rss_moveup)
-        self.ui.RSSMovedownButton.clicked.connect(self.rss_movedown)
         self.ui.RSSAddButton.clicked.connect(lambda: self.add_rss_to_list() )
         self.ui.RSSRemoveButton.clicked.connect( self.remove_rss_from_list )
 
@@ -421,7 +415,7 @@ class MainWindow(QMainWindow):
 
     def add_new_server_to_list(self): 
         print("add_new_server_to_list")
-        self.add_server_to_list("Dummy Server", "127.0.0.1", "5029")
+        self.add_netgame_to_bookmarks("Dummy Server", "127.0.0.1", "5029")
         return
 
     def change_skin_image(self):
@@ -475,10 +469,10 @@ class MainWindow(QMainWindow):
             self.ui.PlayerSkinInput.currentText().lower().replace(" ", ""))]
 
         # get all files ====================================================== #
-        if self.ui.GameFilesList.count() > 0:
+        if self.gamefiles_model.rowCount() > 0:
             com +=[ "-file"]
-            for i in range(self.ui.GameFilesList.count()):
-                com += [self.ui.GameFilesList.item(i).text()]
+            for i in range(self.gamefiles_model.rowCount()):
+                com += [self.gamefiles_model.item(i).text()]
 
         # add a script ======================================================= #
         if self.ui.GameFilesExecScriptInput.text() != "": 
@@ -673,17 +667,17 @@ class MainWindow(QMainWindow):
 
     #### Files tab ####
     def clear_files_list(self):
-        self.ui.GameFilesList.clear()
+        self.gamefiles_model.clear()
         return
 
     def delete_selected_files(self):
-        for item in self.ui.GameFilesList.selectedItems():
-            self.ui.GameFilesList.takeItem(self.ui.GameFilesList.row(item))
+        for row in {x.row() for x in self.ui.GameFilesList.selectedIndexes()}:
+            self.gamefiles_model.removeRow(row)
+
         return
 
     def move_selected_files_up(self):
-        for item in self.ui.GameFilesList.selectedItems():
-            row = self.ui.GameFilesList.row(item)
+        for row in {x.row() for x in self.ui.GameFilesList.selectedIndexes()}:
             if row == 0: return
             c_item = self.ui.GameFilesList.takeItem(row)
             self.ui.GameFilesList.insertItem(row - 1, c_item)
@@ -693,8 +687,7 @@ class MainWindow(QMainWindow):
     def move_selected_files_down(self):
         reservedItems = []
         row = 0
-        for item in self.ui.GameFilesList.selectedItems():
-            row = self.ui.GameFilesList.row(item)
+        for row in {x.row() for x in self.ui.GameFilesList.selectedIndexes()}:
             cItem = self.ui.GameFilesList.takeItem(row)
             reservedItems.append(cItem)
         for item in reservedItems:
@@ -704,13 +697,17 @@ class MainWindow(QMainWindow):
         return
 
     def add_file(self, f):
-        new_item = QtWidgets.QListWidgetItem()
+        new_item = QtGui.QStandardItem()
         new_item.setText(os.path.basename(str(f)))
+        new_item.setFlags(  QtCore.Qt.ItemIsSelectable |
+                            QtCore.Qt.ItemIsDragEnabled |
+                            QtCore.Qt.ItemIsEnabled
+                            )
         filetype = str(f).split(".")[-1]
         if filetype in self.qicons["_filetypes"]:
             new_item_icon = self.qicons["_filetypes"][filetype]
             new_item.setIcon(new_item_icon)
-        self.ui.GameFilesList.addItem(new_item)
+        self.gamefiles_model.appendRow(new_item)
         return
 
     def add_files(self):
@@ -806,10 +803,12 @@ class MainWindow(QMainWindow):
 
     # Mods browser
     
+    @QtCore.Slot()
     def open_mod_page(self):
         mod = self.ui.ModsList.currentItem().data(3).get_url()
         self.open_url(mod)
 
+    @QtCore.Slot()
     def set_download_path(self):
         f = QFileDialog.getExistingDirectory()
         if (f):
@@ -852,7 +851,16 @@ class MainWindow(QMainWindow):
         if "gamebanana" in self.global_settings["modsources"]:
             modsources.append( Modsource.GamebananaModSource(**Modsource.gamebanana) )
         if "netgame" in self.global_settings["modsources"]:
-            modsources.append( Modsource.NetgameModSource(netgames=self.master_server_list) )
+
+            netgame_list = []
+            for ms_row in range(self.ms_model.rowCount()):
+                ng_table = self.ms_model.get_NetgameTableModel(ms_row)
+                for netgame_row in range(ng_table.rowCount()):
+                    netgame_list = [*netgame_list, ng_table.getNetgameByRow(netgame_row)]
+
+            print(f"NETGAME LIST: {netgame_list} ({len(netgame_list)} Netgames)")
+
+            modsources.append( Modsource.NetgameModSource(netgames=netgame_list) )
 
         self.ui.ModStatusLabel.setText("Downloading mods list...")
         self.ui.ModsList.clear()
@@ -907,6 +915,9 @@ class MainWindow(QMainWindow):
         self.ui.ModStatusLabel.setText("Click on a mod to see more "
                                        "information.")
         #self.mods_list.update(mods)
+
+        print(f"RECEIVED MODS: {mods}")
+
         for mod in mods:
             self.mods_list[mod] = mod
             new_item = QtWidgets.QListWidgetItem()
@@ -960,15 +971,12 @@ class MainWindow(QMainWindow):
 
     # Master server browser
 
-    def change_current_ms(self, newText):
-        print("change_current_ms({})".format(newText))
+    def change_current_ms(self, index):
+        print(f"change_current_ms({index})")
         try:
-            if newText == "":
-                return
-            print("> old current_ms: ", self.global_settings.get("current_ms", "<NONE>"))
-            self.global_settings["current_ms"] = self.ms_list[newText];
-            print("> new current_ms: ", self.global_settings.get("current_ms", "<NONE>"))
-            self.query_ms()
+            self.current_netgame_table_model = self.ms_model.get_NetgameTableModel(index)
+            self.ui.BrowseNetgameTable.setModel(self.current_netgame_table_model)
+            self.current_ms = self.ms_model.getMasterserverByRow(index)
         except Exception as e:
             print("Unable to change MS: ",e)
 
@@ -976,12 +984,23 @@ class MainWindow(QMainWindow):
     def query_ms(self):
         print("query_ms")
         self.ui.MSStatusLabel.setText("Downloading netgame list...")
-        #self.ui.MasterServerList.clear()
-        self.ui.BrowseNetgameTable.setRowCount(0)
-        self.query_ms_sig.emit(True)
+        #self.thread_pool.start(NetgameListThread(ms_url=self.global_settings["current_ms"]["url"], ms_api=self.global_settings["current_ms"]["api"]))
+        #ms = self.ms_model.getMasterserverByRow(self.global_settings["current_ms"])
+        if self.current_ms != None:
+            self.thread_pool.start(NetgameListThread(mserver=self.current_ms))
+        else:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Master Server query failed",
+                "message" : f"Master Server not found. Check your Master Servers table in the settings." \
+            }
+            self.alert(**alertArgs)
+
     
     @QtCore.Slot(list)
     def netgame_update_finish(self, netgames):
+        
+        # Update Netgames in Browser
         for i, n in [(i,n) for i,n in enumerate(self.master_server_list) if n in netgames]:
             print(f"Updating Netgame(s) {i}: {n}")
             if n.serverinfo != None:
@@ -993,10 +1012,70 @@ class MainWindow(QMainWindow):
                 self.ui.BrowseNetgameTable.item(i,0).setToolTip("Unreachable")
                 self.ui.BrowseNetgameTable.item(i,0).setIcon(self.qicons["network"]["error"])
                 self.ui.BrowseNetgameTable.item(i,6).setText("-")
+        self.ui.BrowseNetgameTable.resizeColumnsToContents()
+
+
+        # Find matching netgame in bookmarks
+        #bookmark_rows = []
+        for n in netgames:
+            
+            test_rows = self.ui.SavedNetgameTable.findItems(str(n.get("ip")), QtCore.Qt.MatchExactly)
+            
+            for tr in test_rows:
+                
+                row = tr.row()
+                test_ip = self.ui.SavedNetgameTable.item(row, 2) # IP address
+                test_port = self.ui.SavedNetgameTable.item(row, 3) # Port
+
+                if test_ip == n.get("ip") and test_port == n.get("port"):
+                    #bookmark_rows += row
+
+                    # Update Netgame status
+                    if n.get("serverinfo") != None:
+                        self.ui.SavedNetgameTable.item(row,0).setIcon(self.qicons["network"]["good"])
+                        self.ui.SavedNetgameTable.item(row,0).setToolTip("Available")
+                    else:
+                        self.ui.SavedNetgameTable.item(row,0).setIcon(self.qicons["network"]["error"])
+                        self.ui.SavedNetgameTable.item(row,0).setToolTip("Unreachable")
+                    """
+                    case "idle" | _:
+                        twi_status_icon = self.qicons["network"]["idle"]
+                        twi_status.setToolTip("Connection unknown")
+                    """
+        
+
+        """
+        # Update status on bookmarks
+        for row in bookmark_rows:
+            self.ui.SavedNetgameTable.item(row,0).setIcon(self.qicons["network"]["good"])
+        """
+
         pass
 
     def on_server_list(self, server_list):
         print("on_server_list")
+
+        # Clear out old table
+        self.current_netgame_table_model.removeRows(0,self.current_netgame_table_model.rowCount())
+
+        for netgame in server_list:
+            self.current_netgame_table_model.appendNetgame(netgame)
+        """
+        for row,netgame in enumerate(server_list):
+
+            new_row = [
+                QtGui.QStandardItem(netgame.get("name_plain")),
+                QtGui.QStandardItem(netgame.get("room")),
+                QtGui.QStandardItem(f"{netgame.get("players")}/{netgame.get("maxplayers")}"),
+                QtGui.QStandardItem(netgame.get("version")),
+                QtGui.QStandardItem(netgame.get("game")),
+                QtGui.QStandardItem(netgame.get("origin")),
+            ]
+
+            self.current_netgame_table_model.appendRow(new_row)
+        """
+
+        """
         del self.master_server_list
         self.master_server_list = []
         for row,netgame in enumerate(server_list):
@@ -1007,6 +1086,7 @@ class MainWindow(QMainWindow):
             
             twi_status_icon = self.qicons["network"]["good"] if netgame.serverinfo else self.qicons["network"]["idle"]
             twi_status = QtWidgets.QTableWidgetItem(twi_status_icon, "")
+            twi_status.setFlags(QtCore.Qt.NoItemFlags)
             twi_status.setToolTip("Available" if netgame.serverinfo else "Connection unknown")
             
             twi_room = QtWidgets.QTableWidgetItem(netgame.get("room"))
@@ -1037,6 +1117,7 @@ class MainWindow(QMainWindow):
             self.thread_pool.start(NetgameThread([netgame]))
 
         self.ui.BrowseNetgameTable.resizeColumnsToContents()
+        """
 
     def join_selected_netgame_browse(self):
 
@@ -1047,7 +1128,7 @@ class MainWindow(QMainWindow):
         subprocess.Popen(self.get_client_launch_command() + ["-connect" , ip_string])
         return
 
-    def query_netgames(self):
+    def query_netgames(self, netgames=[]):
         """
         Queries all netgames currently selected in the table
         """
@@ -1065,17 +1146,21 @@ class MainWindow(QMainWindow):
             self.thread_pool.start(NetgameThread([netgame]))
 
     def selected_netgame_info(self):
-
-        ranges = self.ui.BrowseNetgameTable.selectedRanges()
         
-        selection = []
-        for r in ranges:
-            selection = [*selection, *range(r.topRow(),r.topRow()+r.rowCount())]
+        # Filter out one index per row
+        indices = self.ui.BrowseNetgameTable.selectedIndexes()
+        rows = []
+        for i in indices:
+            if i.row() not in [r.row() for r in rows]:
+                rows = [*rows, i]
+        
+        for i in rows:
 
-        for row in selection:
-            netgame = self.master_server_list[row]
-            serverinfo = netgame.get("serverinfo")
-            
+            netgame_table = i.model()
+            netgame = netgame_table.getNetgameByRow(i.row())
+
+            #serverinfo = netgame.get("serverinfo")  # Why do I need this?
+
             ui_netgame = NetgameDialog(self)
             ui_netgame.setNetgame(netgame)
             # UPDATE: SRB2Query-based live data upon launch
@@ -1083,6 +1168,7 @@ class MainWindow(QMainWindow):
             self.thread_pool.start(ng_thread)
             ng_thread.signalbus.netgame_update_finish.connect(ui_netgame.refresh)
             ui_netgame.show()
+            
 
         return
 
@@ -1099,50 +1185,77 @@ class MainWindow(QMainWindow):
             ip = server.get("ip")
             name = server.get("servername") if server.get("serverinfo") else server.get("name_plain")
             port = server.get("port")
-            self.add_server_to_list(name, ip, port)
+            self.add_netgame_to_bookmarks(name, ip, port)
 
     # Saved servers
 
-    def save_server_list(self):
+    def save_bookmarked_netgames(self):
         serv_list = {}
         for i in range(len(self.saved_server_ips)):
-            serv_list[self.ui.SavedNetgameTable.item(i, 0).text()] = {
-                    "ip": self.ui.SavedNetgameTable.item(i, 1).text(),
-                    "port": self.ui.SavedNetgameTable.item(i, 2).text()
+            serv_list[self.ui.SavedNetgameTable.item(i, 1).text()] = {
+                    # First row is status, we don't need that
+                    "ip": self.ui.SavedNetgameTable.item(i, 2).text(),
+                    "port": self.ui.SavedNetgameTable.item(i, 3).text(),
+                    "game": self.ui.SavedNetgameTable.item(i, 4).text(),
+                    "version": self.ui.SavedNetgameTable.item(i, 5).text(),
                     }
                     
-        with open(os.path.join(os.getcwd(), ".liquidlauncher", "bookmarks.toml"), "w") as f:
-            toml.dump(serv_list, f)
+        try:
+            self.config.save_bookmarks(serv_list)
+        except ll_config.ConfigError as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Bookmark saving error",
+                "message" : "Unable to save bookmarks.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
         return
 
-    def load_server_list(self):
-        serv_list = []
-        fpath = os.path.join(os.getcwd(), ".liquidlauncher", "bookmarks.toml")
-        if not os.path.isfile(fpath):
+    def load_bookmarked_netgames(self):
+        try:
+            serv_list = self.config.load_bookmarks()
+        except ll_config.ConfigError as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Bookmark loading error",
+                "message" : "Unable to load bookmarks.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
             return
-        with open(fpath, "r") as f:
-            serv_list = toml.load(f)
 
         for sname, server in serv_list.items():
-            self.add_server_to_list(sname, server["ip"], server["port"])
+            self.add_netgame_to_bookmarks(**server)
         return
 
-    def add_server_to_list(self, name, ip, port):
+    def add_netgame_to_bookmarks(self, name, ip, port, game="SRB2", version="2.2.15"):
         self.saved_server_ips.append(ip)
         # Stub until I can fill the data
         self.ui.SavedNetgameTable.insertRow(0)
 
-        twi_title = QtWidgets.QTableWidgetItem(name)
-        twi_ip = QtWidgets.QTableWidgetItem(ip)
-        twi_port = QtWidgets.QTableWidgetItem(port)
+        # Initial failsafe icon
+        twi_status_icon = self.qicons["server"]
+        
+        twi_status = QtWidgets.QTableWidgetItem(twi_status_icon, "")
+        twi_status.setFlags(QtCore.Qt.NoItemFlags)
+
+        twi_title = QtWidgets.QTableWidgetItem(str(name))
+        twi_ip = QtWidgets.QTableWidgetItem(str(ip))
+        twi_port = QtWidgets.QTableWidgetItem(str(port))
+        twi_game = QtWidgets.QTableWidgetItem(str(game))
+        twi_version = QtWidgets.QTableWidgetItem(str(version))
         #twi_title.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
         #twi_ip.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-        self.ui.SavedNetgameTable.setItem( 0, 0, twi_title )
-        self.ui.SavedNetgameTable.setItem( 0, 1, twi_ip )
-        self.ui.SavedNetgameTable.setItem( 0, 2, twi_port )
-        self.ui.BrowseNetgameTable.resizeColumnsToContents()
+        self.ui.SavedNetgameTable.setItem( 0, 0, twi_status )
+        self.ui.SavedNetgameTable.setItem( 0, 1, twi_title )
+        self.ui.SavedNetgameTable.setItem( 0, 2, twi_ip )
+        self.ui.SavedNetgameTable.setItem( 0, 3, twi_port )
+        self.ui.SavedNetgameTable.setItem( 0, 4, twi_game )
+        self.ui.SavedNetgameTable.setItem( 0, 5, twi_version )
+        self.ui.SavedNetgameTable.resizeColumnsToContents()
 
-        self.save_server_list()
+        self.save_bookmarked_netgames()
         self.ui.MSStatusLabel.setText('"{}" successfully bookmarked.'.format(name))
         return
 
@@ -1157,7 +1270,7 @@ class MainWindow(QMainWindow):
         self.saved_server_ips[self.ui.SavedNetgameTable.currentRow()] = ip
         # Is this even necessary if the table is editable?
         self.ui.ServerList.setItem(self.ui.ServerList.currentRow(), 0).setText(name)
-        self.save_server_list()
+        self.save_bookmarked_netgames()
         return
 
     def delete_selected_server(self):
@@ -1166,7 +1279,7 @@ class MainWindow(QMainWindow):
             self.saved_server_ips.pop(row.row())
             self.ui.SavedNetgameTable.removeRow(row.row()+downcounter)
             downcounter = downcounter-1
-        self.save_server_list()
+        self.save_bookmarked_netgames()
         return
 
     def join_selected_netgame_bookmark(self):
@@ -1188,193 +1301,92 @@ class MainWindow(QMainWindow):
         subprocess.Popen(self.get_client_launch_command() + ["-connect" , ipString])
         return
 
-    # Saved Master Servers
-    def update_ms_list_in_ui(self): 
-        print("update_ms_list_in_ui")
-        # Add combobox Mutex to avoid event loops
-        self.ui.BrowseMSCombobox.blockSignals(True)
-        self.ui.HostMSCombobox.blockSignals(True)
 
-        self.ui.BrowseMSCombobox.clear()
-        self.ui.HostMSCombobox.clear()
-        self.ui.SnitchsrcCombobox.clear()
-        self.ui.SnitchdestCombobox.clear()
-        # We only need the first column (names)
-        rows = self.ui.MasterServersTable.rowCount()
-        #self.ui.BrowseMSCombobox.insertItem( 0, "All")
-        for i in range(0, rows):
-            ms_name = self.ui.MasterServersTable.item(i, 0).text()
-            ms_url = self.ui.MasterServersTable.item(i, 1).text()
-            ms_api = self.ui.MasterServersTable.cellWidget(i, 2).currentData()
-            self.ui.BrowseMSCombobox.insertItem( self.ui.BrowseMSCombobox.count(), ms_name)
-            if self.ui.MasterServersTable.cellWidget(i, 2).currentData() == "snitch": # Fetch-from-Snitch
-               self.ui.SnitchsrcCombobox.insertItem( self.ui.SnitchsrcCombobox.count(), ms_name, {"url": ms_url, "api": ms_api})
-               self.ui.HostMSCombobox.insertItem( self.ui.HostMSCombobox.count(), ms_url.rstrip('/')+'/v1')
-               self.ui.SnitchdestCombobox.insertItem( self.ui.SnitchdestCombobox.count(), ms_url, ms_api)
-            elif self.ui.MasterServersTable.cellWidget(i, 2).currentData() == "kartv2": # Kart API
-               ## No Kart servers for snitching (yet)
-               self.ui.HostMSCombobox.insertItem( self.ui.HostMSCombobox.count(), ms_url, ms_api)
-            elif self.ui.MasterServersTable.cellWidget(i, 2).currentData() == "v1": # Mirror V1 servers
-               self.ui.SnitchsrcCombobox.insertItem( self.ui.SnitchsrcCombobox.count(), ms_name, {"url": ms_url, "api": ms_api})
-               self.ui.HostMSCombobox.insertItem( self.ui.HostMSCombobox.count(), ms_url, ms_api)
+    def save_ms_list(self):
+        print("save_ms_list")
+        servers = self.settings_get_ms_list()
+        try:
+            self.config.save_master_servers(servers)
+        except ll_config.ConfigError as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Master Server saving error",
+                "message" : "Unable to save the master server list.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+            return
+
+        self.global_settings["masterservers"] = servers
+        return
+
+    def load_ms_list(self):
+        print("load_ms_list()")
+
+        self.ms_model.removeRows(0,self.ms_model.rowCount())
+
+        try:
+            toml_list = self.config.load_master_servers()
+        except ll_config.ConfigError as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Master Server loading error",
+                "message" : "Unable to load the master server list.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+            return
+
+        print(f"TOML list: {toml_list}")
+
+        self.global_settings["masterservers"] = toml_list
+        for ms in toml_list:
+            self.ms_model.appendMasterserver(ms)
 
         self.ui.MasterServersTable.resizeColumnsToContents()
-
-        # Remove combobox Mutex
-        self.ui.HostMSCombobox.blockSignals(False)
-        self.ui.BrowseMSCombobox.blockSignals(False)
+        
         return
 
-    def load_ms_list(self): 
-        print("load_ms_list")
-        self.ms_list = {}
-        fpath = os.path.join(os.getcwd(), ".liquidlauncher", "masterservers.toml")
-        if not os.path.isfile(fpath):
-            return
-        with open(fpath, "r") as f:
-            self.ms_list = toml.load(f)["masterservers"]
-            print("TOML Data: ", self.ms_list)
 
-        self.ui.MasterServersTable.setRowCount(0)
-        for ms in self.ms_list:
-            print("MS list:", self.ms_list)
-            self.add_ms_to_list(
-                #self.ms_list[ms]["name"],
-                ms,
-                self.ms_list[ms]["url"],
-                self.ms_list[ms]["api"],
-                )
-
-        self.update_ms_list_in_ui()
-        return
-
-    def save_ms_list(self): 
-        print("save_ms_list")
-        self.ms_list = {}
-        for i in range(self.ui.MasterServersTable.rowCount()):
-            shim_name = ""
-            shim_url = ""
-            shim_api = ""
-
-            if self.ui.MasterServersTable.item(i, 0) != None:
-                shim_name = self.ui.MasterServersTable.item(i, 0).text()
-            if self.ui.MasterServersTable.item(i, 1) != None:
-                shim_url = self.ui.MasterServersTable.item(i, 1).text()
-            if self.ui.MasterServersTable.cellWidget(i, 2).currentData() != None:
-                shim_api = self.ui.MasterServersTable.cellWidget(i, 2).currentData()
-
-            data = {"url": shim_url, "api": shim_api }
-            self.ms_list[shim_name] = data
-        with open(os.path.join(os.getcwd(), ".liquidlauncher", "masterservers.toml"), "w") as f:
-            toml.dump({"masterservers": self.ms_list}, f)
-        self.load_ms_list()
-        return
-
-    def add_new_ms_to_list(self): 
-        print("add_new_ms_to_list")
-        self.add_ms_to_list("Dummy MS", "http://localhost/v1", "v1")
-        return
-
-    def add_ms_to_list(self, name, url, api): 
+    def add_ms_to_list(self, name="Dummy MS", url="https://localhost/", api="snitch"): 
         print("add_ms_to_list")
-        self.ui.MasterServersTable.insertRow( self.ui.MasterServersTable.rowCount() )
+        self.ms_model.insertRows( self.ms_model.rowCount() )
 
         twi_name = QtWidgets.QTableWidgetItem(name)
         twi_url = QtWidgets.QTableWidgetItem(url)
         # Add combobox for API selection
         twi_api = QtWidgets.QComboBox()
-        #twi_api.addItems(["v1", "kartv2", "snitch"])
+        
         twi_api.addItem("SRB2 MS", "v1")
         twi_api.addItem("SRB2Kart/Ring Racers MS", "kartv2")
         twi_api.addItem("LiquidMS Snitch", "snitch")
+        
         twi_api.setCurrentIndex(twi_api.findData(api))
+
         twi_name.setTextAlignment( Qt.AlignHCenter|Qt.AlignVCenter )
         twi_url.setTextAlignment( Qt.AlignHCenter|Qt.AlignVCenter )
 
-        self.ui.MasterServersTable.setItem( self.ui.MasterServersTable.rowCount()-1 , 0, twi_name )
-        self.ui.MasterServersTable.setItem( self.ui.MasterServersTable.rowCount()-1 , 1, twi_url )
+        #self.ms_model.setData( self.ms_model.index(self.ms_model.rowCount()-1 , 0), twi_name )
+        #self.ms_model.setData( self.ms_model.index(self.ms_model.rowCount()-1 , 1), twi_url )
+        
+        self.ms_model.setData( self.ms_model.index(self.ms_model.rowCount()-1 , 0), name )
+        self.ms_model.setData( self.ms_model.index(self.ms_model.rowCount()-1 , 1), url )
+        
         # Add combobox
-        self.ui.MasterServersTable.setCellWidget(self.ui.MasterServersTable.rowCount()-1 , 2, twi_api)
+        self.ui.MasterServersTable.setIndexWidget( self.ms_model.index(self.ms_model.rowCount()-1 , 2), twi_api)
+        
         return
-
-    def move_ms_up(self):
-        datablock = {}
-        table = self.ui.MasterServersTable
-        ranges = table.selectedRanges()
-        abs_toprow = float('inf')
-        # Only collect edges or "holes" of range blocks
-        # Collect cell data in a unified block
-        for r in ranges:
-            if r.topRow() < abs_toprow: abs_toprow = r.topRow()
-            for row in range(r.topRow(), r.bottomRow()+1):
-                datablock[row] = ( table.takeItem(row,0), table.takeItem(row,1), table.cellWidget(row,2).currentIndex() )
-
-        # Delete rows.
-        # Reverse order to perserve bubbling
-        for r in reversed(sorted(datablock.keys())):
-            table.removeRow(r)
-
-        # Refill block
-        actualRow = abs_toprow-1 if abs_toprow-1 > 0 else 0
-        for row in reversed(sorted(datablock.keys())):
-            table.insertRow(actualRow)
-            table.setItem(actualRow, 0, datablock[row][0])
-            table.setItem(actualRow, 1, datablock[row][1])
-            # Reconstruct combobox bc Qt ownership bull
-            twi_api = QtWidgets.QComboBox()
-            twi_api.addItem("SRB2 MS", "v1")
-            twi_api.addItem("SRB2Kart/Ring Racers MS", "kartv2")
-            twi_api.addItem("LiquidMS Snitch", "snitch")
-            twi_api.setCurrentIndex(datablock[row][2])
-            table.setCellWidget(actualRow, 2, twi_api)
-
-        # For convenience - reselect the row block
-        newrange = QtWidgets.QTableWidgetSelectionRange(actualRow, 0, actualRow+len(datablock)-1, 2)
-        table.setRangeSelected(newrange, True)
-
-
-    def move_ms_down(self):
-        datablock = {}
-        table = self.ui.MasterServersTable
-        ranges = table.selectedRanges()
-        abs_bottomrow = -1
-        # Only collect edges or "holes" of range blocks
-        # Collect cell data in a unified block
-        for r in ranges:
-            if r.bottomRow() > abs_bottomrow: abs_bottomrow = r.bottomRow()
-            for row in range(r.topRow(), r.bottomRow()+1):
-                datablock[row] = ( table.takeItem(row,0), table.takeItem(row,1), table.cellWidget(row,2).currentIndex() )
-
-        # Delete rows.
-        # Reverse order to perserve bubbling
-        for r in reversed(sorted(datablock.keys())):
-            table.removeRow(r)
-
-        # Refill block
-        actualRow = abs_bottomrow+1 if abs_bottomrow+1 < table.rowCount() else table.rowCount()
-        for row in reversed(sorted(datablock.keys())):
-            table.insertRow(actualRow)
-            table.setItem(actualRow, 0, datablock[row][0])
-            table.setItem(actualRow, 1, datablock[row][1])
-            # Reconstruct combobox bc Qt ownership bull
-            twi_api = QtWidgets.QComboBox()
-            twi_api.addItem("SRB2 MS", "v1")
-            twi_api.addItem("SRB2Kart/Ring Racers MS", "kartv2")
-            twi_api.addItem("LiquidMS Snitch", "snitch")
-            twi_api.setCurrentIndex(datablock[row][2])
-            table.setCellWidget(actualRow, 2, twi_api)
-
-        # For convenience - reselect the row block
-        newrange = QtWidgets.QTableWidgetSelectionRange(actualRow, 0, actualRow+len(datablock)-1, 2)
-        table.setRangeSelected(newrange, True)
-
 
     def remove_ms_from_list(self): 
         print("remove_ms_from_list")
-        downcounter = 0
-        for row in self.ui.MasterServersTable.selectionModel().selectedRows():
-            self.ui.MasterServersTable.removeRow( row.row() + downcounter)
-            downcounter = downcounter-1
+        selected_rows = sorted({x.row() for x in self.ui.MasterServersTable.selectedIndexes()}, reverse=True)
+        for row in selected_rows:
+            self.ms_model.removeRow(row)
+        # If the current master server was removed, clear the current model.
+        if self.current_ms is not None and self.current_ms not in self.ms_model.master_servers:
+            self.current_ms = None
+            self.current_netgame_table_model = ll_models.NetgameTableModel()
+            self.ui.BrowseNetgameTable.setModel(self.current_netgame_table_model)
         return
 
     # Settings and profiles
@@ -1385,46 +1397,63 @@ class MainWindow(QMainWindow):
     
     def save_all(self):
         self.save_settings()
-        #self.save_global_settings_file()
         self.save_profile_file(self.global_settings["current_profile"])
 
-    def init_profile(self):
-        """Initialize selected/default profile after window has started
-        """
-        # Guarantee defaults
-        self.create_default_settings()
-        self.create_default_ms_list()
-        self.create_default_bookmarks()
-        self.create_default_profile()
 
-        self.refresh_profiles()
-        self.load_global_settings()
-        self.thread_pool.start(CheckLauncherversionThread(current_version=versionString))
-        self.ui.RSSRefreshButton.clicked.emit() # "Virtual click" to fetch news
+    def save_settings(self):
+        
+        new_settings = {
+            "current_profile": self.global_settings.get("current_profile") or ll_config.DEFAULT_CURRENT_PROFILE,
+            "current_ms": self.global_settings.get("current_ms", 0),
+            "modsources": self.settings_get_modsources(),
+            "rss": self.settings_get_rss(),
+            "devsettings": {
+                "http_user_agent": self.ui.UseragentInput.text(),
+                "verbose_serverinfo": self.ui.VerboseServerinfoCheckbox.isChecked(),
+            },
+            "masterservers": self.settings_get_ms_list()
+        }
+        
+        self.global_settings = new_settings
 
-        self.load_ms_list() # Load MSes to be used
-        self.load_server_list() # Load Bookmarks
-        self.load_profile(self.global_settings["current_profile"])
         try:
-            self.query_ms()  # populates master server list
-        except:
-            print("Querying master server failed.")
+            self.config.save(self.global_settings)
+        except ll_config.ConfigError as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Settings saving error",
+                "message" : "Unable to save settings. Check details below.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+            return
 
-        return
+        self.load_global_settings() # Reload settings to keep consistency
 
-    def read_config_file(self, toml_file=global_settings_file):
-        """This loads the global settings file, which is different from profiles
-        """
-        config_data = {}
+
+    def settings_get_rss(self):
+
+        out = []
+        for i in range(self.rss_model.rowCount()):
+            url = self.rss_model.item(i).text()
+            out.append(url)
         
-        if not self.config_file_exists(toml_file):
-            return None 
+        return out
+
+    def settings_get_ms_list(self):
+
+        out = []
+        for i in range(self.ms_model.rowCount()):
+            mserv = {
+                "servername" : self.ms_model.data(self.ms_model.index(i,0)),
+                "url"        : self.ms_model.data(self.ms_model.index(i,1)),
+                "api"        : self.ms_model.data(self.ms_model.index(i,2)),
+            }
+            out.append(mserv)
         
-        config_data = toml.load(toml_file)
+        return out
 
-        return config_data
-
-    def update_modsources(self):
+    def settings_get_modsources(self):
         print("update_modsources()")
 
         new_modsources = []
@@ -1463,9 +1492,39 @@ class MainWindow(QMainWindow):
         if self.ui.ModsourceGameserverCheckbox.isChecked():
             new_modsources += ["netgame"]
 
-        self.global_settings["modsources"] = new_modsources
+        return new_modsources
 
-        print(self.global_settings["modsources"])
+
+    def init_profile(self):
+        """Initialize selected/default profile after window has started
+        """
+        try:
+            self.config.ensure_defaults()
+        except ll_config.ConfigError as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Settings initialization error",
+                "message" : "Unable to initialize settings. Check details below.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+
+        self.create_default_profile()
+
+        self.refresh_profiles()
+        self.load_global_settings()
+        self.thread_pool.start(CheckLauncherversionThread(current_version=versionString))
+        self.ui.RSSRefreshButton.clicked.emit() # "Virtual click" to fetch news
+
+        self.load_ms_list() # Load MSes to be used
+        self.load_bookmarked_netgames() # Load Bookmarks
+        self.load_profile(self.global_settings["current_profile"])
+        try:
+            self.query_ms()  # populates master server list
+        except:
+            print("Querying master server failed.")
+
+        return
 
     def set_current_profile(self, profile):
         # Stub check but might be handy
@@ -1479,13 +1538,6 @@ class MainWindow(QMainWindow):
         self.ui.GameProfileComboBox.blockSignals(True)
         self.ui.GameProfileComboBox.setCurrentText(iprofile)
         self.ui.GameProfileComboBox.blockSignals(False)
-    
-    def verify_global_settings_integrity(self):
-        """Verifies that profile files specified in the global settings file
-        all exist.
-        """
-        # TODO
-        pass
     
     def add_profile(self):
         filename, res = QInputDialog.getText(self, 'Create new profile', 'Filename:')
@@ -1502,10 +1554,11 @@ class MainWindow(QMainWindow):
         self.alert(**alertArgs)
 
     def confirm_delete_profile(self):
-        profilepath = os.path.join(
-            os.getcwd(), ".liquidlauncher", "profiles",
-            self.ui.GameProfileComboBox.currentText()
-            )
+        profile_name = self.ui.GameProfileComboBox.currentText()
+        if not profile_name:
+            return
+
+        profilepath = self.profiles.path_for(profile_name)
         msg = QMessageBox()
         msg.setIcon(QMessageBox.Warning)
         msg.setText("Do you really wanna delete {}? This cannot be undone.".format(profilepath) )
@@ -1513,12 +1566,22 @@ class MainWindow(QMainWindow):
         msg.setStandardButtons(QMessageBox.Yes | QMessageBox.Cancel)
         res = msg.exec()
         if res == QMessageBox.Yes:
-            # Delete old profile file:
-            os.remove(profilepath)
+            self.profiles.delete(profile_name)
             self.refresh_profiles(-1) # Select the first one
 
     def refresh_profiles(self, newprof = None):
-        profiles = self.find_profile_files_in_dir()
+        try:
+            profiles = self.profiles.list_profiles()
+        except ll_config.ConfigError as error:
+            profiles = []
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Profile listing error",
+                "message" : "Unable to list profiles.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+
         self.ui.GameProfileComboBox.blockSignals(True)
         self.ui.GameProfileComboBox.clear()
         self.ui.GameProfileComboBox.addItems(profiles)
@@ -1534,143 +1597,80 @@ class MainWindow(QMainWindow):
     def load_global_settings(self):
         print("load_global_settings()")
 
-        if not self.global_settings_exist():
-            self.create_settings_on_first_run()
-            print("Creating settings on first run!")
-        
-        toml_settings = self.read_config_file(global_settings_file)
-        self.global_settings.update(toml_settings)
+        try:
+            self.global_settings = self.config.load()
+        except ll_config.ConfigError as error:
+            self.global_settings = self.config.default_settings()
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Settings loading error",
+                "message" : "Unable to load settings. Using defaults.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
 
+        self.apply_global_settings_to_gui()
+
+        current_profile_file = self.global_settings.get("current_profile") or ll_config.DEFAULT_CURRENT_PROFILE
+        try:
+            self.current_profile_settings = self.profiles.load(current_profile_file)
+        except ll_config.ConfigError as error:
+            self.current_profile_settings = None
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Profile loading error",
+                "message" : "Unable to load the current profile.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+
+    def apply_global_settings_to_gui(self):
         self.ui.UseragentInput.setText(self.global_settings["devsettings"]["http_user_agent"])
         self.ui.VerboseServerinfoCheckbox.setChecked( self.global_settings["devsettings"]["verbose_serverinfo"])
-        
 
-        # Update RSS List in UI
         self.rss_model.clear()
         if self.global_settings["rss"] != None:
             for feed in self.global_settings["rss"]:
                 self.add_rss_to_list(feed)
 
-        self.rss_commit()
-
-        # Profiles combobox
-        current_profile_file = self.global_settings["current_profile"]
-        self.current_profile_settings = self.read_config_file(
-            current_profile_file)
-    
-    def default_profile_exists(self):
-        if self.global_settings == None:
-            return False
-        else:
-            default_path = os.path.join(os.getcwd(), ".liquidlauncher", "profiles", "default.toml")
-            return self.profile_exists(default_path)
-    
-    def global_settings_exist(self):
-        return self.config_file_exists(global_settings_file)
-    
-    def profile_exists(self, name=None):
-        if not os.path.isfile(os.path.join(os.getcwd(), ".liquidlauncher", "profiles", "default.toml")):
-            return False
-
-        fpath = os.path.join(os.getcwd(), ".liquidlauncher", "profiles", name)
-        return os.path.isfile(fpath)
-
-    def config_file_exists(self, config_file):
-        fpath = os.path.join(os.getcwd(), ".liquidlauncher", config_file)
-        #fpath = config_file
-        if not os.path.isfile(fpath):
-            return False
-        else:
-            return True
-    
-    def find_profile_files_in_dir(self):
-        """Finds all profile .toml files in a directory
-        """
-        profile_files = []
-        # Bad profiles_dir? Not my job.
-        if os.path.isdir(os.path.join(os.getcwd(), ".liquidlauncher", "profiles")):
-            for file in os.listdir(os.path.join(os.getcwd(), ".liquidlauncher", "profiles")):
-                if file.endswith(".toml"):
-                    profile_files.append(file)
-        return profile_files
-    
-    def save_global_settings_file(self):
-        """This saves the global settings, which is different from profiles
-        """
-        alertArgs = {}
-        try:
-            alertArgs = {
-                "type" : "info",
-                "title" : "Settings saved",
-                "message" : "Settings successfully saved.",
-            }
-            with open(global_settings_file, "w") as f:
-                new_toml_string = toml.dump(self.global_settings, f)
-            print("saved config")
-        except Exception as e:
-            alertArgs = {
-                "type" : "warning",
-                "title" : "Settings saving error",
-                "message" : "Unable to save settings. Check details below.",
-                "detailedText" : e,
-            }
-        finally:
-            self.alert(**alertArgs)
-
-        return
-
-    def save_settings(self):
-        self.global_settings["devsettings"] = {
-            "http_user_agent": self.ui.UseragentInput.text(),
-            "verbose_serverinfo": self.ui.VerboseServerinfoCheckbox.isChecked(),
-        
-        }
-        self.update_modsources()
-        self.save_global_settings_file()
-
     # === Default settings ===
 
-    def create_default_settings(self):
-        if not os.path.isfile(os.path.join(os.getcwd(), ".liquidlauncher", "config.toml")):
-            print("No global settings. Creating default...")
-            self.save_global_settings_file()
-    def create_default_ms_list(self):
-        if not os.path.isfile(os.path.join(os.getcwd(), ".liquidlauncher", "masterservers.toml")):
-            print("No master servers file. Creating default...")
-            self.ms_list = {
-                "weissblatt.cc": {"url":"https://ms.weissblatt.cc/liquidms/snitch/" , "api":"snitch"},
-                "SRB2 Official": {"url":"https://ds.ms.srb2.org/MS/0" , "api":"v1"},
-                "SRB2Classic HTTP": {"url":"https://ms.srb2classic.net/MS/0" , "api":"v1"},
-                "SRB2Kart Official": {"url":"https://ms.kartkrew.org/ms/api/games/SRB2Kart/10" , "api":"kartv2"},
-                "Ring Racers Official": {"url":"https://ms.kartkrew.org/ms/api/games/RingRacers/4" , "api":"kartv2"},
-                }
-            self.ui.MasterServersTable.setRowCount(0)
-            for ms in self.ms_list:
-                print("MS list:", self.ms_list)
-                self.add_ms_to_list(
-                    ms,
-                    self.ms_list[ms]["url"],
-                    self.ms_list[ms]["api"],
-                    )
-            self.update_ms_list_in_ui()
-            self.save_ms_list()
-    def create_default_bookmarks(self):
-        if not os.path.isfile(os.path.join(os.getcwd(),"bookmarks.toml")):
-            print("No bookmarks file. Creating default...")
-            self.save_server_list()
     def create_default_profile(self):
-        if not os.path.isfile(os.path.join(os.getcwd(), ".liquidlauncher", "profiles","default.toml")):
+        profile_name = self.global_settings.get("current_profile") or ll_config.DEFAULT_CURRENT_PROFILE
+        if not self.profiles.exists(profile_name):
             print("No default profile. Creating default...")
-            self.save_profile_file(self.global_settings["current_profile"])
-    
+            self.profiles.save(profile_name, self.generate_profile_dict())
+
+    # === Loaders ===
+
     def load_profile(self, profile):
         print("Profile changed: {} -> {}".format(
             self.global_settings["current_profile"],
             profile
             ))
-        self.current_profile_settings = self.read_config_file(
-            os.path.join(os.getcwd(), ".liquidlauncher", "profiles", profile)
-            )
+        try:
+            profile_settings = self.profiles.load(profile)
+        except ll_config.ConfigError as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Profile loading error",
+                "message" : f"Unable to load profile {profile}.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+            return
+
+        if profile_settings is None:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Profile not found",
+                "message" : f"Profile {profile} does not exist.",
+            }
+            self.alert(**alertArgs)
+            return
+
+        self.global_settings["current_profile"] = profile
+        self.current_profile_settings = profile_settings
         print("Current profile settings: {}".format(self.current_profile_settings))
         self.apply_profile_settings_to_gui(self.current_profile_settings)
         alertArgs = {
@@ -1679,17 +1679,6 @@ class MainWindow(QMainWindow):
             "message" : f"You are now using {profile}" \
         }
         self.alert(**alertArgs)
-        
-    def get_profile_dict_from_file(self, profile_filename):
-        """Gets profile settings as a dictionary from a profile TOML file
-
-        Args:
-            profile_filename (str): the profile;s TOML filename
-
-        Returns:
-            dict: profile settings as a dictionary
-        """
-        return self.read_config_file(profile_filename)
 
     def apply_profile_settings_to_gui(self, profile_settings_dict):
         """Takes profile settings dictionary and applies to the GUI state
@@ -1769,7 +1758,7 @@ class MainWindow(QMainWindow):
         self.ui.SaveFilesToConfigToggle.setChecked(profile_settings_dict["settings"]["includefiles"])
         self.ui.ModDirInput.setText(profile_settings_dict["settings"]["moddir"])
 
-        self.ui.GameFilesList.clear()
+        self.gamefiles_model.clear()
         if self.ui.SaveFilesToConfigToggle.isChecked:
             for f in profile_settings_dict["files"]:
                 self.add_file(f)
@@ -1942,8 +1931,8 @@ class MainWindow(QMainWindow):
         toml_settings["settings"]["includefiles"] = self.ui.SaveFilesToConfigToggle.isChecked()
         toml_settings["settings"]["moddir"] = self.ui.ModDirInput.text()
 
-        for i in range(self.ui.GameFilesList.count()):
-            toml_settings["files"].append(self.ui.GameFilesList.item(i).text())
+        for i in range(self.gamefiles_model.rowCount()):
+            toml_settings["files"].append(self.gamefiles_model.item(i).text())
         
         toml_settings["player"]["name"] = self.ui.PlayerNameInput.text()
         toml_settings["player"]["skin"] = str(self.ui.PlayerSkinInput.currentText())
@@ -2083,15 +2072,20 @@ class MainWindow(QMainWindow):
         """This takes GUI state, converts to a dictionary, and saves the 
         variables to a TOML file.
         """
-        # generate the TOML data for the config
         print("save_profile_file({})".format(filename))
 
-        
         toml_settings = self.generate_profile_dict()
-        profilepath = os.path.join(os.getcwd(), ".liquidlauncher", "profiles", filename)
-        
-        with open(profilepath, "w") as f:
-            new_toml_string = toml.dump(toml_settings, f)
+        try:
+            self.profiles.save(filename, toml_settings)
+        except (ll_config.ConfigError, ValueError) as error:
+            alertArgs = {
+                "type" : "warning",
+                "title" : "Profile saving error",
+                "message" : f"Unable to save profile {filename}.",
+                "detailedText" : str(error),
+            }
+            self.alert(**alertArgs)
+            return
 
         print("Saved profile {filename}")
         alertArgs = {
