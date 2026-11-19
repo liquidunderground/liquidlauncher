@@ -276,11 +276,26 @@ class MasterServerTableModel(QtCore.QAbstractTableModel):
 
 
 
+_STATUS_ICON_CACHE = {}
+
+
+def _status_icon(kind):
+    """Return a status icon, creating it after the Qt resources are loaded.
+
+    The icons cannot be built at import time: ll_models is imported before
+    ui.ui_main (which imports ll_rc), so QIcon would cache a null icon.
+    """
+    icon = _STATUS_ICON_CACHE.get(kind)
+    if icon is None or icon.isNull():
+        icon = QtGui.QIcon(f":/assets/img/icons/network-{kind}.png")
+        if not icon.isNull():
+            _STATUS_ICON_CACHE[kind] = icon
+    return icon
+
+
 class NetgameTableModel(QtCore.QAbstractTableModel):
 
-    i_status_good =    QtGui.QIcon(":/assets/img/icons/network-good.png")
-    i_status_idle =    QtGui.QIcon(":/assets/img/icons/network-idle.png")
-    i_status_error =   QtGui.QIcon(":/assets/img/icons/network-error.png")
+    column_fields = ("status", "name", "gametype", "version", "room", "origin")
 
     def __init__(self, parent=None, netgames=None, *args):
         super(NetgameTableModel, self).__init__(parent=parent)
@@ -294,18 +309,20 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
 
     def insertNetgame(self, row, netgame):
 
-        if issubclass(type(netgame), ms_query.Netgame):
-            self.netgames.insert(row, netgame)
-        else:
-            self.netgames.insert(row, ms_query.Netgame(**netgame) )
-        self.layoutChanged.emit()
+        if not isinstance(netgame, ms_query.Netgame):
+            netgame = ms_query.Netgame(**netgame)
+
+        row = max(0, min(row, len(self.netgames)))
+        self.beginInsertRows(QtCore.QModelIndex(), row, row)
+        self.netgames.insert(row, netgame)
+        self.endInsertRows()
 
     def appendNetgame(self, netgame):
         last_row = self.rowCount()
         self.insertNetgame(last_row,netgame)
 
     def removeRows(self, row, count, parent=QtCore.QModelIndex()):
-        if row < 0 or count <= 0 or row + count > len(self.netgames):
+        if parent.isValid() or row < 0 or count <= 0 or row + count > len(self.netgames):
             return False
         self.beginRemoveRows(parent, row, row + count - 1)
         del self.netgames[row:row + count]
@@ -347,32 +364,50 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
         if not 0 <= index.row() < len(self.netgames):
             return None
 
-        if role == Qt.ItemDataRole.DisplayRole:
-            netgame = self.netgames[index.row()]
+        if not 0 <= index.column() < len(self.headers):
+            return None
 
-            if index.column() == 0:   # Status icon
-                status = getattr(netgame, "_status", None)
-                if status is not None and status.is_ready:
-                    return self.i_status_good
-                elif status is not None and status.has_error:
-                    return self.i_status_error
-                return self.i_status_idle
-            elif index.column() in self.headers:
-                # Fall back to the original __dict__ lookup for metadata columns.
-                return netgame.__dict__[["status", "name", "gametype", "version", "room", "origin"][index.column()]]
-                #return ["status", "name", "gametype", "version", "room", "origin"][index.column()]
+        netgame = self.netgames[index.row()]
+        column = index.column()
+
+        if column == 0:   # Status icon
+            status = getattr(netgame, "_status", None)
+            if status is not None and status.is_ready and status.serverinfo is not None:
+                kind, tooltip = "good", "Available"
+            elif status is not None and status.has_error:
+                kind, tooltip = "error", "Unreachable"
+            else:
+                kind, tooltip = "idle", "Connection unknown"
+
+            if role == Qt.ItemDataRole.DecorationRole:
+                return _status_icon(kind)
+            if role == Qt.ItemDataRole.ToolTipRole:
+                return tooltip
+            return None
+
+        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
+            field = self.column_fields[column]
+            if field == "name":
+                return netgame.get("name_plain") or netgame.get("name")
+            return netgame.get(field)
 
         return None
 
-    def headerData(self, section, orientation, role):
-        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
-            return ["Status", "Name", "Gametype", "Version", "Room", "Origin"][section]
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+        if (orientation == Qt.Orientation.Horizontal
+                and role == Qt.ItemDataRole.DisplayRole
+                and 0 <= section < len(self.headers)):
+            return self.headers[section]
         return super().headerData(section, orientation, role)
 
-    def columnCount(self, index):
+    def columnCount(self, parent=QtCore.QModelIndex()):
+        if parent.isValid():
+            return 0
         return len(self.headers)
 
     def rowCount(self, parent=QtCore.QModelIndex()):
+        if parent.isValid():
+            return 0
         return len(self.netgames)
 
 
