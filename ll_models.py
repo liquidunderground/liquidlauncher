@@ -343,6 +343,18 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
                 bottom_right = self.index(row, 0)
                 self.dataChanged.emit(top_left, bottom_right)
 
+    def apply_status(self, key, status):
+        """Attach a shared NetgameStatus to every row with *key* and repaint it."""
+        for row in range(len(self.netgames)):
+            netgame = self.netgames[row]
+            if getattr(netgame, "key", None) != key:
+                continue
+            netgame._status = status
+            self.dataChanged.emit(
+                self.index(row, 0),
+                self.index(row, self.columnCount() - 1),
+            )
+
     def getNetgameByIndex(self, index):
         return self.netgames[index.row()]
 
