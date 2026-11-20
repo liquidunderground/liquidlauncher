@@ -275,12 +275,15 @@ class MainWindow(QMainWindow):
         self.ui.BrowseNetgameTable.addAction(self.qicons["media-playback-start"], "Join netgame", self.join_selected_netgame_browse)
         self.ui.BrowseNetgameTable.addAction(self.qicons["view-refresh"], "Refresh", self.query_netgames)
         self.ui.BrowseNetgameTable.addAction(self.qicons["bookmark"], "Bookmark", self.bookmark_selected_netgames)
-        self.ui.BrowseNetgameTable.addAction(self.qicons["about"], "Netgame Info", self.selected_netgame_info)
+        self.ui.BrowseNetgameTable.addAction(self.qicons["about"], "Netgame Info", lambda: self.selected_netgame_info(self.ui.BrowseNetgameTable))
+        self.ui.BrowseNetgameTable.doubleClicked.connect(lambda: self.selected_netgame_info(self.ui.BrowseNetgameTable))
 
         # Bookmark table actions
         self.ui.SavedNetgameTable.addAction(self.qicons["view-refresh"],
                                             "Refresh",
                                             self.refresh_selected_bookmark)
+        self.ui.SavedNetgameTable.addAction(self.qicons["about"], "Netgame Info", lambda: self.selected_netgame_info(self.ui.SavedNetgameTable))
+        self.ui.SavedNetgameTable.doubleClicked.connect(lambda: self.selected_netgame_info(self.ui.SavedNetgameTable))
 
         # Logfile viewer buttons ================================================ #
         self.ui.logfileOpenButton.clicked.connect(lambda: self.on_open_logfile(self.ui.logfileList.currentItem().text()))
@@ -1141,10 +1144,10 @@ class MainWindow(QMainWindow):
             self._apply_netgame_status(netgame.key, status)
             self.thread_pool.start(NetgameThread([netgame]))
 
-    def selected_netgame_info(self):
+    def selected_netgame_info(self, table):
         
         # Filter out one index per row
-        indices = self.ui.BrowseNetgameTable.selectedIndexes()
+        indices = table.selectedIndexes()
         rows = []
         for i in indices:
             if i.row() not in [r.row() for r in rows]:
