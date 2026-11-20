@@ -280,11 +280,7 @@ class MainWindow(QMainWindow):
         # Bookmark table actions
         self.ui.SavedNetgameTable.addAction(self.qicons["view-refresh"],
                                             "Refresh",
-                                            lambda: self.query_netgames([x for x in self.master_server_list
-                                                                            if str(x.get("ip")) == self.ui.SavedNetgameTable.item(self.ui.SavedNetgameTable.currentRow(), 2) and
-                                                                                x.get("port") == self.ui.SavedNetgameTable.item(self.ui.SavedNetgameTable.currentRow(), 3)
-                                                                        ])
-                                            )
+                                            self.refresh_selected_bookmark)
 
         # Logfile viewer buttons ================================================ #
         self.ui.logfileOpenButton.clicked.connect(lambda: self.on_open_logfile(self.ui.logfileList.currentItem().text()))
@@ -999,58 +995,24 @@ class MainWindow(QMainWindow):
     
     @QtCore.Slot(list)
     def netgame_update_finish(self, netgames):
-        
-        # Update Netgames in Browser
-        for i, n in [(i,n) for i,n in enumerate(self.master_server_list) if n in netgames]:
-            print(f"Updating Netgame(s) {i}: {n}")
-            if n.serverinfo != None:
-                self.ui.BrowseNetgameTable.item(i,0).setToolTip("Available")
-                self.ui.BrowseNetgameTable.item(i,0).setIcon(self.qicons["network"]["good"])
-                self.ui.BrowseNetgameTable.item(i,2).setText(n.get("gametypename"))
-                self.ui.BrowseNetgameTable.item(i,6).setText(f"{n.get("numberofplayer")}/{n.get("maxplayer")}")
-            else:
-                self.ui.BrowseNetgameTable.item(i,0).setToolTip("Unreachable")
-                self.ui.BrowseNetgameTable.item(i,0).setIcon(self.qicons["network"]["error"])
-                self.ui.BrowseNetgameTable.item(i,6).setText("-")
+
+        # Publish the query result to the shared cache and refresh every
+        # model that references this endpoint (browse tables and bookmarks).
+        for netgame in netgames:
+            if not isinstance(netgame, Netgame):
+                continue
+
+            status = self.netgame_cache.get_or_create(netgame.key)
+            status.serverinfo = netgame.serverinfo
+            status.playerinfo = netgame.playerinfo
+            status.http_source = netgame.http_source
+            status.error = None if netgame.serverinfo is not None else "Unreachable"
+            status.finish_query()
+
+            netgame._status = status
+            self._apply_netgame_status(netgame.key, status)
+
         self.ui.BrowseNetgameTable.resizeColumnsToContents()
-
-
-        # Find matching netgame in bookmarks
-        #bookmark_rows = []
-        for n in netgames:
-            
-            test_rows = self.ui.SavedNetgameTable.findItems(str(n.get("ip")), QtCore.Qt.MatchExactly)
-            
-            for tr in test_rows:
-                
-                row = tr.row()
-                test_ip = self.ui.SavedNetgameTable.item(row, 2) # IP address
-                test_port = self.ui.SavedNetgameTable.item(row, 3) # Port
-
-                if test_ip == n.get("ip") and test_port == n.get("port"):
-                    #bookmark_rows += row
-
-                    # Update Netgame status
-                    if n.get("serverinfo") != None:
-                        self.ui.SavedNetgameTable.item(row,0).setIcon(self.qicons["network"]["good"])
-                        self.ui.SavedNetgameTable.item(row,0).setToolTip("Available")
-                    else:
-                        self.ui.SavedNetgameTable.item(row,0).setIcon(self.qicons["network"]["error"])
-                        self.ui.SavedNetgameTable.item(row,0).setToolTip("Unreachable")
-                    """
-                    case "idle" | _:
-                        twi_status_icon = self.qicons["network"]["idle"]
-                        twi_status.setToolTip("Connection unknown")
-                    """
-        
-
-        """
-        # Update status on bookmarks
-        for row in bookmark_rows:
-            self.ui.SavedNetgameTable.item(row,0).setIcon(self.qicons["network"]["good"])
-        """
-
-        pass
 
     def on_server_list(self, server_list):
         print("on_server_list")
@@ -1128,21 +1090,55 @@ class MainWindow(QMainWindow):
         subprocess.Popen(self.get_client_launch_command() + ["-connect" , ip_string])
         return
 
-    def query_netgames(self, netgames=[]):
-        """
-        Queries all netgames currently selected in the table
-        """
-        
-        ranges = self.ui.BrowseNetgameTable.selectedRanges()
-        
-        selection = []
-        for r in ranges:
-            selection = [*selection, *range(r.topRow(),r.topRow()+r.rowCount())]
+    def _selected_browse_rows(self):
+        selection = self.ui.BrowseNetgameTable.selectionModel()
+        rows = {index.row() for index in selection.selectedIndexes()} if selection else set()
+        current_row = self.ui.BrowseNetgameTable.currentIndex().row()
+        if not rows and current_row >= 0:
+            rows.add(current_row)
+        return sorted(rows)
 
-        for row in selection:
-            self.ui.BrowseNetgameTable.item(row,0).setToolTip("Connection unknown")
-            self.ui.BrowseNetgameTable.item(row,0).setIcon(self.qicons["network"]["idle"])
-            netgame = self.master_server_list[row]
+    def _netgame_models(self):
+        """All models that can hold netgames, without duplicates."""
+        models = [self.current_netgame_table_model, self.netgame_bookmark_model]
+        models.extend(self.ms_model.netgame_table_models)
+
+        unique = []
+        seen = set()
+        for model in models:
+            if id(model) in seen:
+                continue
+            seen.add(id(model))
+            unique.append(model)
+        return unique
+
+    def _apply_netgame_status(self, key, status):
+        for model in self._netgame_models():
+            model.apply_status(key, status)
+
+    def query_netgames(self, netgames=None):
+        """
+        Queries the given netgames, or every netgame selected in the browser.
+        """
+        if not isinstance(netgames, (list, tuple)):
+            netgames = []
+            seen = set()
+            for row in self._selected_browse_rows():
+                netgame = self.current_netgame_table_model.getNetgameByRow(row)
+                if netgame is not None and id(netgame) not in seen:
+                    seen.add(id(netgame))
+                    netgames.append(netgame)
+
+        for netgame in netgames:
+            if not isinstance(netgame, Netgame):
+                continue
+
+            status = self.netgame_cache.get_or_create(netgame.key)
+            if not status.try_begin_query():
+                continue
+
+            netgame._status = status
+            self._apply_netgame_status(netgame.key, status)
             self.thread_pool.start(NetgameThread([netgame]))
 
     def selected_netgame_info(self):
@@ -1173,33 +1169,39 @@ class MainWindow(QMainWindow):
         return
 
     def bookmark_selected_netgames(self):
-        
-        ranges = self.ui.BrowseNetgameTable.selectedRanges()
-        
-        selection = []
-        for r in ranges:
-            selection = [*selection, *range(r.topRow(),r.topRow()+r.rowCount())]
-        
-        for row in selection:
-            server = self.master_server_list[row]
-            ip = server.get("ip")
-            name = server.get("servername") if server.get("serverinfo") else server.get("name_plain")
-            port = server.get("port")
-            self.add_netgame_to_bookmarks(name, ip, port)
+
+        rows = self._selected_browse_rows()
+        for row in rows:
+            server = self.current_netgame_table_model.getNetgameByRow(row)
+            if server is None:
+                continue
+
+            name = server.get("servername") or server.get("name_plain") or server.get("name") or server.url
+            self.add_netgame_to_bookmarks(
+                name,
+                str(server.ip),
+                str(server.port),
+                game=server.get("game") or "SRB2",
+                version=server.get("version") or "2.2.15",
+                persist=False,
+            )
+
+        if rows:
+            self.save_bookmarked_netgames()
 
     # Saved servers
 
     def save_bookmarked_netgames(self):
         serv_list = {}
-        for i in range(len(self.saved_server_ips)):
-            serv_list[self.ui.SavedNetgameTable.item(i, 1).text()] = {
-                    # First row is status, we don't need that
-                    "ip": self.ui.SavedNetgameTable.item(i, 2).text(),
-                    "port": self.ui.SavedNetgameTable.item(i, 3).text(),
-                    "game": self.ui.SavedNetgameTable.item(i, 4).text(),
-                    "version": self.ui.SavedNetgameTable.item(i, 5).text(),
-                    }
-                    
+        for netgame in self.netgame_bookmark_model.netgames:
+            name = netgame.get("name_plain") or netgame.get("name") or netgame.url
+            serv_list[str(name)] = {
+                "ip": str(netgame.ip),
+                "port": str(netgame.port),
+                "game": netgame.get("game") or netgame.get("gametype") or "SRB2",
+                "version": netgame.get("version") or "",
+            }
+
         try:
             self.config.save_bookmarks(serv_list)
         except ll_config.ConfigError as error:
@@ -1225,38 +1227,52 @@ class MainWindow(QMainWindow):
             self.alert(**alertArgs)
             return
 
-        for sname, server in serv_list.items():
-            self.add_netgame_to_bookmarks(**server)
+        loaded = False
+        for name, server in serv_list.items():
+            if not isinstance(server, dict) or not server.get("ip"):
+                continue
+
+            try:
+                self.add_netgame_to_bookmarks(
+                    server.get("name") or name,
+                    server.get("ip"),
+                    server.get("port", 5029),
+                    game=server.get("game", "SRB2"),
+                    version=server.get("version", "2.2.15"),
+                    persist=False,
+                )
+            except (TypeError, ValueError) as error:
+                print(f"Unable to load bookmark {name!r}: {error}")
+                continue
+            loaded = True
+
+        if loaded:
+            self.save_bookmarked_netgames()
         return
 
-    def add_netgame_to_bookmarks(self, name, ip, port, game="SRB2", version="2.2.15"):
-        self.saved_server_ips.append(ip)
-        # Stub until I can fill the data
-        self.ui.SavedNetgameTable.insertRow(0)
+    def add_netgame_to_bookmarks(self, name, ip, port, game="SRB2", version="2.2.15", persist=True):
+        name = str(name) if name is not None else f"{ip}:{port}"
+        netgame = Netgame(
+            ip=ip,
+            port=port,
+            name=name,
+            name_plain=name,
+            gametype=str(game),
+            game=str(game),
+            version=str(version),
+            room="",
+            origin=None,
+            api="bookmark",
+        )
+        netgame.origin = netgame.url
 
-        # Initial failsafe icon
-        twi_status_icon = self.qicons["server"]
-        
-        twi_status = QtWidgets.QTableWidgetItem(twi_status_icon, "")
-        twi_status.setFlags(QtCore.Qt.NoItemFlags)
-
-        twi_title = QtWidgets.QTableWidgetItem(str(name))
-        twi_ip = QtWidgets.QTableWidgetItem(str(ip))
-        twi_port = QtWidgets.QTableWidgetItem(str(port))
-        twi_game = QtWidgets.QTableWidgetItem(str(game))
-        twi_version = QtWidgets.QTableWidgetItem(str(version))
-        #twi_title.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-        #twi_ip.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-        self.ui.SavedNetgameTable.setItem( 0, 0, twi_status )
-        self.ui.SavedNetgameTable.setItem( 0, 1, twi_title )
-        self.ui.SavedNetgameTable.setItem( 0, 2, twi_ip )
-        self.ui.SavedNetgameTable.setItem( 0, 3, twi_port )
-        self.ui.SavedNetgameTable.setItem( 0, 4, twi_game )
-        self.ui.SavedNetgameTable.setItem( 0, 5, twi_version )
+        self.netgame_bookmark_model.insertNetgame(0, netgame)
+        self.saved_server_ips.append(str(netgame.ip))
         self.ui.SavedNetgameTable.resizeColumnsToContents()
 
-        self.save_bookmarked_netgames()
-        self.ui.MSStatusLabel.setText('"{}" successfully bookmarked.'.format(name))
+        if persist:
+            self.save_bookmarked_netgames()
+            self.ui.MSStatusLabel.setText('"{}" successfully bookmarked.'.format(name))
         return
 
     def open_server_editor(self):
@@ -1274,25 +1290,35 @@ class MainWindow(QMainWindow):
         return
 
     def delete_selected_server(self):
-        downcounter = 0
-        for row in self.ui.SavedNetgameTable.selectionModel().selectedRows():
-            self.saved_server_ips.pop(row.row())
-            self.ui.SavedNetgameTable.removeRow(row.row()+downcounter)
-            downcounter = downcounter-1
-        self.save_bookmarked_netgames()
+        rows = sorted(
+            {index.row() for index in self.ui.SavedNetgameTable.selectionModel().selectedIndexes()},
+            reverse=True,
+        )
+        for row in rows:
+            self.netgame_bookmark_model.removeRows(row, 1)
+
+        if rows:
+            self.saved_server_ips = [str(netgame.ip) for netgame in self.netgame_bookmark_model.netgames]
+            self.save_bookmarked_netgames()
         return
 
     def join_selected_netgame_bookmark(self):
         """Join current selected server in list
         """
-        ipString = "{}:{}".format(
-            self.ui.SavedNetgameTable.item( self.ui.SavedNetgameTable.currentRow(), 1 ).text(),
-            self.ui.SavedNetgameTable.item( self.ui.SavedNetgameTable.currentRow(), 2 ).text(),
-        )
+        netgame = self.netgame_bookmark_model.getNetgameByRow(self.ui.SavedNetgameTable.currentIndex().row())
+        if netgame is None:
+            return
+
+        ipString = netgame.url
         launchopts = self.get_client_launch_command() + ["-connect", ipString]
         print(f"Joining {ipString} using {launchopts}")
         subprocess.Popen(launchopts)
         return
+
+    def refresh_selected_bookmark(self):
+        netgame = self.netgame_bookmark_model.getNetgameByRow(self.ui.SavedNetgameTable.currentIndex().row())
+        if netgame is not None:
+            self.query_netgames([netgame])
 
     def join_from_ip(self):
         """Join direct address
