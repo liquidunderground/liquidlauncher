@@ -52,6 +52,7 @@ class MainWindow(QMainWindow):
         ll_signalbus.news_load_finish.connect(self.news_load_finish)
         # Connect Table row updater
         ll_signalbus.netgame_update_finish.connect(self.netgame_update_finish)
+        ll_signalbus.netgame_live_finish.connect(self.netgame_live_finish)
         ll_signalbus.mod_list_fetch_finish.connect(self.add_mods_to_list)
         ll_signalbus.netgame_list_fetch_finish.connect(self.on_server_list)
         ll_signalbus.alert.connect(lambda kwargs: self.alert(**kwargs))
@@ -983,10 +984,14 @@ class MainWindow(QMainWindow):
     def query_ms(self):
         print("query_ms")
         self.ui.MSStatusLabel.setText("Downloading netgame list...")
-        #self.thread_pool.start(NetgameListThread(ms_url=self.global_settings["current_ms"]["url"], ms_api=self.global_settings["current_ms"]["api"]))
-        #ms = self.ms_model.getMasterserverByRow(self.global_settings["current_ms"])
         if self.current_ms != None:
-            self.thread_pool.start(NetgameListThread(mserver=self.current_ms))
+            target_model = self.current_netgame_table_model
+            generation = target_model.begin_query()
+            self.thread_pool.start(NetgameListThread(
+                mserver=self.current_ms,
+                target_model=target_model,
+                generation=generation,
+            ))
         else:
             alertArgs = {
                 "type" : "warning",
@@ -1015,74 +1020,40 @@ class MainWindow(QMainWindow):
             netgame._status = status
             self._apply_netgame_status(netgame.key, status)
 
-        self.ui.BrowseNetgameTable.resizeColumnsToContents()
+    @QtCore.Slot(object, object, object)
+    def netgame_live_finish(self, netgame, target_model, generation):
+        """Admit a live query result into the table that produced the query."""
+        if not isinstance(netgame, Netgame) or target_model is None:
+            return
 
-    def on_server_list(self, server_list):
+        target_model.add_live_netgame(netgame, generation)
+
+    def on_server_list(self, server_list, target_model=None, generation=None):
         print("on_server_list")
 
-        # Clear out old table
-        self.current_netgame_table_model.removeRows(0,self.current_netgame_table_model.rowCount())
+        if target_model is None:
+            target_model = self.current_netgame_table_model
 
-        for netgame in server_list:
-            self.current_netgame_table_model.appendNetgame(netgame)
-        """
-        for row,netgame in enumerate(server_list):
+        if not target_model.is_current_generation(generation):
+            return
 
-            new_row = [
-                QtGui.QStandardItem(netgame.get("name_plain")),
-                QtGui.QStandardItem(netgame.get("room")),
-                QtGui.QStandardItem(f"{netgame.get("players")}/{netgame.get("maxplayers")}"),
-                QtGui.QStandardItem(netgame.get("version")),
-                QtGui.QStandardItem(netgame.get("game")),
-                QtGui.QStandardItem(netgame.get("origin")),
-            ]
+        netgames = ll_models.unique_netgames(server_list)
 
-            self.current_netgame_table_model.appendRow(new_row)
-        """
+        # Show cached responsive endpoints immediately while their fresh
+        # query runs.
+        for netgame in netgames:
+            status = self.netgame_cache.get_or_create(netgame.key)
+            netgame._status = status
+            if status.serverinfo is not None:
+                target_model.add_live_netgame(netgame, generation)
 
-        """
-        del self.master_server_list
-        self.master_server_list = []
-        for row,netgame in enumerate(server_list):
-            self.ui.BrowseNetgameTable.insertRow( row )
-            
-            twi_name = QtWidgets.QTableWidgetItem(netgame.get("name_plain")[:35])
-            twi_name.setToolTip(netgame.get("name_plain"))
-            
-            twi_status_icon = self.qicons["network"]["good"] if netgame.serverinfo else self.qicons["network"]["idle"]
-            twi_status = QtWidgets.QTableWidgetItem(twi_status_icon, "")
-            twi_status.setFlags(QtCore.Qt.NoItemFlags)
-            twi_status.setToolTip("Available" if netgame.serverinfo else "Connection unknown")
-            
-            twi_room = QtWidgets.QTableWidgetItem(netgame.get("room"))
-            twi_players = QtWidgets.QTableWidgetItem(f"{netgame.get("players")}/{netgame.get("maxplayers")}")
-            twi_version = QtWidgets.QTableWidgetItem(netgame.get("version"))
-            twi_gametype = QtWidgets.QTableWidgetItem(netgame.get("game"))
-            twi_origin = QtWidgets.QTableWidgetItem(netgame.get("origin")) 
-
-            twi_status.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-            twi_name.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-            twi_room.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-            twi_players.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-            twi_version.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-            twi_gametype.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-            twi_origin.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled )
-
-            self.ui.BrowseNetgameTable.setItem( row, 0, twi_status )
-            self.ui.BrowseNetgameTable.setItem( row, 1, twi_name )
-            self.ui.BrowseNetgameTable.setItem( row, 4, twi_room )
-            self.ui.BrowseNetgameTable.setItem( row, 6, twi_players )
-            self.ui.BrowseNetgameTable.setItem( row, 3, twi_version )
-            self.ui.BrowseNetgameTable.setItem( row , 2, twi_gametype )
-            self.ui.BrowseNetgameTable.setItem( row, 5, twi_origin)
-
-            self.master_server_list.append(netgame)
-            # Query every netgame found for stats
-            # NOTE: Keep thread launch inside loop for parallelism
-            self.thread_pool.start(NetgameThread([netgame]))
-
-        self.ui.BrowseNetgameTable.resizeColumnsToContents()
-        """
+        # Query every unique endpoint for fresh live data.
+        for netgame in netgames:
+            self.thread_pool.start(NetgameThread(
+                [netgame],
+                target_model=target_model,
+                generation=generation,
+            ))
 
     def join_selected_netgame_browse(self):
 
