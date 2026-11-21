@@ -1,4 +1,5 @@
 import os
+import types
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -14,8 +15,12 @@ from ll_models import (
     MASTER_SERVER_TYPES,
     MasterServerAPIDelegate,
     MasterServerTableModel,
+    NetgameTableModel,
     make_master_server,
+    unique_netgames,
 )
+from networking.ms_query import Netgame
+from networking.netgame_cache import NetgameCache, NetgameStatus
 
 
 @pytest.fixture(scope="module")
@@ -246,3 +251,146 @@ def test_noncontiguous_selection_collapses_into_block(
     assert selected_positions == list(
         range(selected_positions[0], selected_positions[0] + len(selected_positions))
     )
+
+
+class _DummyThreadPool:
+    def __init__(self):
+        self.started = []
+
+    def start(self, runnable):
+        self.started.append(runnable)
+
+
+def _make_netgame(ip="127.0.0.1", port=5029, responsive=False, **kwargs):
+    netgame = Netgame(ip=ip, port=port, **kwargs)
+    if responsive:
+        netgame.serverinfo = types.SimpleNamespace()
+    return netgame
+
+
+def _bare_main_window(model, cache=None, pool=None, bookmark_model=None):
+    from ll_main import MainWindow
+
+    window = MainWindow.__new__(MainWindow)
+    window.current_netgame_table_model = model
+    window.netgame_bookmark_model = bookmark_model or NetgameTableModel()
+    window.ms_model = type("ModelStub", (), {"netgame_table_models": []})()
+    window.netgame_cache = cache or NetgameCache()
+    window.thread_pool = pool or _DummyThreadPool()
+    return window
+
+
+def test_begin_query_advances_generation_and_clears(qapp):
+    model = NetgameTableModel()
+    model.appendNetgame(_make_netgame(responsive=True))
+
+    first = model.begin_query()
+    assert first == 1
+    assert model.rowCount() == 0
+    assert model.is_current_generation(first)
+
+    second = model.begin_query()
+    assert second == 2
+    assert model.is_current_generation(second)
+    assert not model.is_current_generation(first)
+
+
+def test_add_live_netgame_requires_serverinfo(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    assert not model.add_live_netgame(_make_netgame(responsive=False), generation)
+    assert model.rowCount() == 0
+
+    assert model.add_live_netgame(_make_netgame(responsive=True), generation)
+    assert model.rowCount() == 1
+
+
+def test_add_live_netgame_rejects_duplicate_keys(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    assert model.add_live_netgame(_make_netgame("127.0.0.1", 5029, True), generation)
+    assert not model.add_live_netgame(_make_netgame("127.0.0.1", 5029, True), generation)
+    assert model.rowCount() == 1
+
+
+def test_add_live_netgame_rejects_stale_generation(qapp):
+    model = NetgameTableModel()
+    stale = model.begin_query()
+    current = model.begin_query()
+
+    assert not model.add_live_netgame(_make_netgame(responsive=True), stale)
+    assert model.rowCount() == 0
+
+    assert model.add_live_netgame(_make_netgame(responsive=True), current)
+    assert model.rowCount() == 1
+
+
+def test_unique_netgames_deduplicates_identical_endpoints(qapp):
+    first = _make_netgame("127.0.0.1", 5029)
+    duplicate = _make_netgame("127.0.0.1", 5029)
+    other = _make_netgame("127.0.0.1", 5030)
+
+    assert unique_netgames([first, duplicate, other]) == [first, other]
+    assert unique_netgames({}) == []
+
+
+def test_on_server_list_ignores_stale_generation(qapp):
+    model = NetgameTableModel()
+    pool = _DummyThreadPool()
+    window = _bare_main_window(model, pool=pool)
+
+    stale = model.begin_query()
+    model.begin_query()
+
+    window.on_server_list([_make_netgame(responsive=True)], model, stale)
+
+    assert model.rowCount() == 0
+    assert pool.started == []
+
+
+def test_on_server_list_queries_unique_endpoints_and_shows_cached(qapp):
+    model = NetgameTableModel()
+    cache = NetgameCache()
+    pool = _DummyThreadPool()
+    window = _bare_main_window(model, cache=cache, pool=pool)
+
+    cached = _make_netgame("127.0.0.1", 5029)
+    fresh = _make_netgame("127.0.0.1", 5030)
+    duplicate = _make_netgame("127.0.0.1", 5029)
+
+    cache.get_or_create(cached.key).serverinfo = object()
+
+    generation = model.begin_query()
+    window.on_server_list([cached, fresh, duplicate], model, generation)
+
+    assert model.rowCount() == 1
+    assert model.has_key(cached.key)
+    assert len(pool.started) == 2
+    assert {runnable.netgames[0].key for runnable in pool.started} == {
+        cached.key,
+        fresh.key,
+    }
+    assert all(runnable.target_model is model for runnable in pool.started)
+    assert all(runnable.generation == generation for runnable in pool.started)
+
+
+def test_manual_refresh_keeps_failed_rows(qapp):
+    model = NetgameTableModel()
+    pool = _DummyThreadPool()
+    window = _bare_main_window(model, pool=pool)
+
+    netgame = _make_netgame("127.0.0.1", 5029, responsive=True)
+    generation = model.begin_query()
+    assert model.add_live_netgame(netgame, generation)
+
+    window.query_netgames([netgame])
+    assert model.rowCount() == 1
+
+    netgame.serverinfo = None
+    netgame.playerinfo = None
+    window.netgame_update_finish([netgame])
+
+    assert model.rowCount() == 1
+    assert model.netgames[0]._status.has_error

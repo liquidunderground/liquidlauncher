@@ -9,7 +9,9 @@ from packaging import version # for version checks
 
 from networking import modsource
 from networking.ms_query import Netgame
-from networking.ms_query import get_server_list, query_ms_rooms
+import networking.ms_query as ms_query
+
+import feedparser
 
 from parse import *
 
@@ -283,12 +285,51 @@ class LqSignals(QtCore.QObject):
     
     # Netgames
     netgame_update_finish = Signal(list)    # Emits List of Netgames to update
-    netgame_list_fetch_finish = Signal(list)    # Emits new List of Netgames
+    # Emits (netgame, target NetgameTableModel, query generation)
+    netgame_live_finish = Signal(object, object, object)
+    # Emits (list of Netgames, target NetgameTableModel, query generation)
+    netgame_list_fetch_finish = Signal(object, object, object)
 
     # Alert
     alert = Signal(object)
 
 ll_signalbus = LqSignals()
+
+
+class LqWorkerThread(QtCore.QRunnable):
+    """General-purpose worker thread.
+    Might be useful to load pseudo-async functions into
+    """
+    
+    signalbus = ll_signalbus
+
+    def __init__(self, fn, *args, **kwargs):
+        super(LqWorkerThread, self).__init__()
+
+        self.fn = fn
+        self.args = args
+        self.kwargs = kwargs
+
+        
+    @QtCore.Slot()
+    def run(self):
+        # TODO: Add error handling
+        try:
+            self.fn(*self.args, **self.kwargs)
+        except Exception as e:
+            print("[LqWorkerThread] Query error: {}\n".format(e))
+            alertArgs = {
+                "type" : "warning",
+                "title" : f"Worker thread failed",
+                "message" : "A background task failed executing . " \
+                    f"{self.fn.__name__}({','.join(self.args),','.join(self.kwargs)}). " \
+                    "Check details to see the exact error message.",
+                "detailedText" : str(e),
+            }
+            self.signalbus.alert.emit(alertArgs)
+            self.signalbus.netgame_list_fetch_finish.emit({}, None, None)
+
+
 
 
 class CheckLauncherversionThread(QtCore.QRunnable):
@@ -401,11 +442,12 @@ class NetgameThread(QtCore.QRunnable):
     
     signalbus = ll_signalbus
 
-    def __init__(self, netgames:list):
+    def __init__(self, netgames:list, target_model=None, generation=None):
         super(NetgameThread,self).__init__()
 
-        
         self.netgames = netgames
+        self.target_model = target_model
+        self.generation = generation
         print(f"Created thread for netgames {self.netgames}")
         
     @QtCore.Slot()
@@ -415,52 +457,66 @@ class NetgameThread(QtCore.QRunnable):
             print(f"[NETGAMETHREAD] querying {netgame}...")
             netgame.query()
             ll_signalbus.netgame_update_finish.emit([netgame])
+            ll_signalbus.netgame_live_finish.emit(
+                netgame, self.target_model, self.generation
+            )
         
 
 class NetgameListThread(QtCore.QRunnable):
     
     signalbus = ll_signalbus
 
-    def __init__(self, ms_url, ms_api):
+    def __init__(self, mserver, target_model=None, generation=None):
         super(NetgameListThread,self).__init__()
+        self.mserver = mserver
+        self.target_model = target_model
+        self.generation = generation
+
+    @QtCore.Slot()
+    def run(self):
+        try:
+            print(f"[NetgameListThread] Running query thread for {self.mserver.url or None} (Type: {type(self.mserver)})")
+
+            server_list = self.mserver.query_netgames()
+
+            print(f"[NetgameListThread] Successfully queried {self.mserver.url}\n")
+            self.signalbus.netgame_list_fetch_finish.emit(
+                server_list, self.target_model, self.generation
+            )
+        except Exception as e:
+            print("[NetgameListThread] Query error: {}\n".format(e))
+            alertArgs = {
+                "type" : "warning",
+                "title" : f"Query Error ",
+                "message" : "Unable to query " \
+                    #f"{self.mserver.url or None} -" \
+                    "Check details to see the exact error message.",
+                "detailedText" : str(e),
+            }
+            self.signalbus.alert.emit(alertArgs)
+            self.signalbus.netgame_list_fetch_finish.emit(
+                {}, self.target_model, self.generation
+            )
+
+
+class NetgameRoomlistThread(QtCore.QRunnable):
+
+    # Needed for 
+
+    signalbus = ll_signalbus
+
+    def __init__(self, ms_url, ms_api):
+        super(NetgameRoomlistThread,self).__init__()
         self.ms_url = ms_url
         self.ms_api = ms_api
         
     @QtCore.Slot()
     def run(self):
-        print(f"Running query thread for {self.ms_url} (API: {self.ms_api})")
-        if self.query_ms:
+
+        if self.ms_api in ["v1", "snitch"]:
+            print("[NetgameListThread] QThread.masterserver = ", self.host.global_settings["current_ms"])
             try:
-                server_list = get_server_list(
-                    self.ms_url.rstrip(),
-                    self.ms_api
-                    )
-                print(f"Successfully queried {self.ms_url}\n")
-                alertArgs = {
-                    "type" : "info",
-                    "title" : f"Query successful",
-                    "message" : f"Successfully queried {self.ms_url}",
-                }
-                self.signalbus.alert.emit(alertArgs)
-                self.signalbus.netgame_list_fetch_finish.emit(server_list)
-            except Exception as e:
-                print("Query error: {}\n".format(e))
-                #self.server_list_sig2.emit("Query error: {}".format(e))
-                alertArgs = {
-                    "type" : "warning",
-                    "title" : f"Query Error ",
-                    "message" : "Unable to query " \
-                        f"{self.ms_url} -" \
-                        "Check details to see the exact error message.",
-                    "detailedText" : str(e),
-                }
-                self.signalbus.alert.emit(alertArgs)
-                self.signalbus.netgame_list_fetch_finish.emit({})
-            self.query_ms = False                    
-        if self.query_ms_rooms:
-            print("QThread.masterserver = ", self.host.global_settings["current_ms"])
-            try:
-                rooms = query_ms_rooms(self.hostMsUrl)
+                rooms = ms_query.query_ms_rooms(self.hostMsUrl)
             except Exception as e:
                 rooms = {}
             print("Queried rooms: {}".format(rooms) )

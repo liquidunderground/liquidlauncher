@@ -293,6 +293,29 @@ def _status_icon(kind):
     return icon
 
 
+def unique_netgames(netgames):
+    """Return *netgames* with duplicate IP/port endpoints removed.
+
+    Order is preserved; the first netgame for a given :class:`NetgameKey`
+    wins.  Entries that are not Netgame objects are ignored.
+    """
+    unique = []
+    seen = set()
+
+    for netgame in netgames or []:
+        if not isinstance(netgame, ms_query.Netgame):
+            continue
+
+        key = getattr(netgame, "key", None)
+        if key in seen:
+            continue
+
+        seen.add(key)
+        unique.append(netgame)
+
+    return unique
+
+
 class NetgameTableModel(QtCore.QAbstractTableModel):
 
     column_fields = ("status", "name", "gametype", "version", "room", "origin")
@@ -301,11 +324,53 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
         super(NetgameTableModel, self).__init__(parent=parent)
         
         self.netgames = netgames or []
+        self.query_generation = 0
 
         self.headers = ["Status", "Name", "Gametype", "Version", "Room", "Origin"]
 
         pass
 
+    def begin_query(self):
+        """Start a new query generation and clear the table.
+
+        Returns the generation that results from this query must carry.
+        """
+        self.query_generation += 1
+        self.replaceNetgames([])
+        return self.query_generation
+
+    def is_current_generation(self, generation):
+        return generation is None or generation == self.query_generation
+
+    def has_key(self, key):
+        return any(getattr(netgame, "key", None) == key for netgame in self.netgames)
+
+    @staticmethod
+    def _serverinfo(netgame):
+        getter = getattr(netgame, "get", None)
+        if callable(getter):
+            return getter("serverinfo")
+        return getattr(netgame, "serverinfo", None)
+
+    def add_live_netgame(self, netgame, generation=None):
+        """Admit a live result into this table.
+
+        Rows are only added for responsive netgames, once per endpoint, and
+        only when the result belongs to the current query generation.
+        Returns True when a row was inserted.
+        """
+        if not self.is_current_generation(generation):
+            return False
+
+        if self._serverinfo(netgame) is None:
+            return False
+
+        key = getattr(netgame, "key", None)
+        if key is not None and self.has_key(key):
+            return False
+
+        self.appendNetgame(netgame)
+        return True
 
     def insertNetgame(self, row, netgame):
 
