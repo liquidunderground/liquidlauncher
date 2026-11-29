@@ -1,5 +1,7 @@
 <RCC>
   <qresource prefix="assets">
+    <file>img/icons/go-forward.png</file>
+    <file>img/icons/go-back.png</file>
     <file>img/icons/abort.png</file>
     <file>img/icons/network-idle.png</file>
     <file>img/icons/network-good.png</file>
