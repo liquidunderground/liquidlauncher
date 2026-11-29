@@ -23,10 +23,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QApplicat
     QMainWindow, QPlainTextEdit, QPushButton, QRadioButton,
     QScrollArea, QSizePolicy, QSpacerItem, QSpinBox,
     QSplitter, QStackedWidget, QTabWidget, QTableView,
-    QTableWidget, QTableWidgetItem, QTextBrowser, QTextEdit,
-    QToolButton, QVBoxLayout, QWidget)
-import ll_rc
-import ll_rc
+    QTextBrowser, QTextEdit, QToolButton, QVBoxLayout,
+    QWidget)
 import ll_rc
 import ll_rc
 
@@ -257,6 +255,7 @@ class Ui_MainWindow(object):
         sizePolicy5.setHeightForWidth(self.RSSArticleList.sizePolicy().hasHeightForWidth())
         self.RSSArticleList.setSizePolicy(sizePolicy5)
         self.RSSArticleList.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self.RSSArticleList.setAlternatingRowColors(True)
         self.splitter_4.addWidget(self.RSSArticleList)
         self.RSSArticleView = QWebEngineView(self.splitter_4)
         self.RSSArticleView.setObjectName(u"RSSArticleView")
@@ -365,7 +364,7 @@ class Ui_MainWindow(object):
         self.scrollArea_6.setWidgetResizable(True)
         self.scrollAreaWidgetContents_6 = QWidget()
         self.scrollAreaWidgetContents_6.setObjectName(u"scrollAreaWidgetContents_6")
-        self.scrollAreaWidgetContents_6.setGeometry(QRect(0, 0, 575, 428))
+        self.scrollAreaWidgetContents_6.setGeometry(QRect(0, 0, 575, 417))
         self.gridLayout_13 = QGridLayout(self.scrollAreaWidgetContents_6)
         self.gridLayout_13.setObjectName(u"gridLayout_13")
         self.displaySettingsLayout = QGroupBox(self.scrollAreaWidgetContents_6)
@@ -541,28 +540,6 @@ class Ui_MainWindow(object):
 
         self.gridLayout_26.addItem(self.horizontalSpacer_11, 7, 1, 1, 1)
 
-        self.GameFilesList = QListWidget(self.groupBox_22)
-        __qlistwidgetitem5 = QListWidgetItem(self.GameFilesList)
-        __qlistwidgetitem5.setIcon(icon10);
-        icon13 = QIcon()
-        icon13.addFile(u":/assets/img/filetypes/pk3.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        __qlistwidgetitem6 = QListWidgetItem(self.GameFilesList)
-        __qlistwidgetitem6.setIcon(icon13);
-        icon14 = QIcon()
-        icon14.addFile(u":/assets/img/filetypes/lua.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        __qlistwidgetitem7 = QListWidgetItem(self.GameFilesList)
-        __qlistwidgetitem7.setIcon(icon14);
-        self.GameFilesList.setObjectName(u"GameFilesList")
-        self.GameFilesList.setStyleSheet(u"")
-        self.GameFilesList.setDragEnabled(True)
-        self.GameFilesList.setDragDropOverwriteMode(False)
-        self.GameFilesList.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
-        self.GameFilesList.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.GameFilesList.setIconSize(QSize(32, 32))
-        self.GameFilesList.setMovement(QListView.Movement.Static)
-
-        self.gridLayout_26.addWidget(self.GameFilesList, 0, 0, 7, 4)
-
         self.GameFilesDownButton = QPushButton(self.groupBox_22)
         self.GameFilesDownButton.setObjectName(u"GameFilesDownButton")
         sizePolicy6 = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
@@ -570,9 +547,9 @@ class Ui_MainWindow(object):
         sizePolicy6.setVerticalStretch(0)
         sizePolicy6.setHeightForWidth(self.GameFilesDownButton.sizePolicy().hasHeightForWidth())
         self.GameFilesDownButton.setSizePolicy(sizePolicy6)
-        icon15 = QIcon()
-        icon15.addFile(u":/assets/img/icons/go-down.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.GameFilesDownButton.setIcon(icon15)
+        icon13 = QIcon()
+        icon13.addFile(u":/assets/img/icons/go-down.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.GameFilesDownButton.setIcon(icon13)
 
         self.gridLayout_26.addWidget(self.GameFilesDownButton, 6, 4, 1, 1)
 
@@ -596,9 +573,9 @@ class Ui_MainWindow(object):
         self.GameFilesUpButton.setObjectName(u"GameFilesUpButton")
         sizePolicy6.setHeightForWidth(self.GameFilesUpButton.sizePolicy().hasHeightForWidth())
         self.GameFilesUpButton.setSizePolicy(sizePolicy6)
-        icon16 = QIcon()
-        icon16.addFile(u":/assets/img/icons/go-up.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.GameFilesUpButton.setIcon(icon16)
+        icon14 = QIcon()
+        icon14.addFile(u":/assets/img/icons/go-up.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.GameFilesUpButton.setIcon(icon14)
 
         self.gridLayout_26.addWidget(self.GameFilesUpButton, 5, 4, 1, 1)
 
@@ -609,9 +586,9 @@ class Ui_MainWindow(object):
         self.GameFilesClearButton = QPushButton(self.groupBox_22)
         self.GameFilesClearButton.setObjectName(u"GameFilesClearButton")
         self.GameFilesClearButton.setMinimumSize(QSize(0, 28))
-        icon17 = QIcon()
-        icon17.addFile(u":/assets/img/icons/edit-delete.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.GameFilesClearButton.setIcon(icon17)
+        icon15 = QIcon()
+        icon15.addFile(u":/assets/img/icons/edit-delete.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.GameFilesClearButton.setIcon(icon15)
 
         self.gridLayout_26.addWidget(self.GameFilesClearButton, 1, 4, 1, 1)
 
@@ -637,6 +614,19 @@ class Ui_MainWindow(object):
         self.SaveFilesToConfigToggle.setChecked(False)
 
         self.gridLayout_26.addWidget(self.SaveFilesToConfigToggle, 7, 0, 1, 1)
+
+        self.GameFilesList = QListView(self.groupBox_22)
+        self.GameFilesList.setObjectName(u"GameFilesList")
+        self.GameFilesList.setStyleSheet(u"")
+        self.GameFilesList.setDragEnabled(True)
+        self.GameFilesList.setDragDropOverwriteMode(False)
+        self.GameFilesList.setDragDropMode(QAbstractItemView.DragDropMode.DropOnly)
+        self.GameFilesList.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.GameFilesList.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.GameFilesList.setIconSize(QSize(32, 32))
+        self.GameFilesList.setMovement(QListView.Movement.Static)
+
+        self.gridLayout_26.addWidget(self.GameFilesList, 0, 0, 7, 4)
 
 
         self.verticalLayout_8.addWidget(self.groupBox_22)
@@ -719,16 +709,8 @@ class Ui_MainWindow(object):
         self.horizontalLayout_9.setObjectName(u"horizontalLayout_9")
         self.SearchModsInput = QLineEdit(self.tab_3)
         self.SearchModsInput.setObjectName(u"SearchModsInput")
-        self.SearchModsInput.setEnabled(False)
 
         self.horizontalLayout_9.addWidget(self.SearchModsInput)
-
-        self.SearchModHelpButton = QPushButton(self.tab_3)
-        self.SearchModHelpButton.setObjectName(u"SearchModHelpButton")
-        self.SearchModHelpButton.setIcon(icon4)
-        self.SearchModHelpButton.setFlat(True)
-
-        self.horizontalLayout_9.addWidget(self.SearchModHelpButton)
 
         self.SearchModPageInput = QSpinBox(self.tab_3)
         self.SearchModPageInput.setObjectName(u"SearchModPageInput")
@@ -753,6 +735,9 @@ class Ui_MainWindow(object):
         self.ModTypeCombo.addItem("")
         self.ModTypeCombo.addItem("")
         self.ModTypeCombo.addItem("")
+        self.ModTypeCombo.addItem("")
+        self.ModTypeCombo.addItem("")
+        self.ModTypeCombo.addItem("")
         self.ModTypeCombo.setObjectName(u"ModTypeCombo")
         sizePolicy2.setHeightForWidth(self.ModTypeCombo.sizePolicy().hasHeightForWidth())
         self.ModTypeCombo.setSizePolicy(sizePolicy2)
@@ -765,25 +750,26 @@ class Ui_MainWindow(object):
 
         self.horizontalLayout_10.addWidget(self.ModPageInput)
 
-        self.RefreshModsButton = QPushButton(self.tab_4)
-        self.RefreshModsButton.setObjectName(u"RefreshModsButton")
-        self.RefreshModsButton.setIcon(icon9)
+        self.BrowseModsButton = QPushButton(self.tab_4)
+        self.BrowseModsButton.setObjectName(u"BrowseModsButton")
+        self.BrowseModsButton.setIcon(icon9)
 
-        self.horizontalLayout_10.addWidget(self.RefreshModsButton)
+        self.horizontalLayout_10.addWidget(self.BrowseModsButton)
 
         self.tabWidget.addTab(self.tab_4, "")
 
         self.verticalLayout_25.addWidget(self.tabWidget)
 
         self.ModsList = QListWidget(self.groupBox_34)
-        __qlistwidgetitem8 = QListWidgetItem(self.ModsList)
-        __qlistwidgetitem8.setFlags(Qt.ItemIsDragEnabled|Qt.ItemIsUserCheckable);
-        __qlistwidgetitem9 = QListWidgetItem(self.ModsList)
-        __qlistwidgetitem9.setFlags(Qt.ItemIsSelectable|Qt.ItemIsDragEnabled|Qt.ItemIsUserCheckable);
+        __qlistwidgetitem5 = QListWidgetItem(self.ModsList)
+        __qlistwidgetitem5.setFlags(Qt.ItemIsDragEnabled|Qt.ItemIsUserCheckable);
+        __qlistwidgetitem6 = QListWidgetItem(self.ModsList)
+        __qlistwidgetitem6.setFlags(Qt.ItemIsSelectable|Qt.ItemIsDragEnabled|Qt.ItemIsUserCheckable);
         self.ModsList.setObjectName(u"ModsList")
         sizePolicy5.setHeightForWidth(self.ModsList.sizePolicy().hasHeightForWidth())
         self.ModsList.setSizePolicy(sizePolicy5)
         self.ModsList.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self.ModsList.setAlternatingRowColors(True)
 
         self.verticalLayout_25.addWidget(self.ModsList)
 
@@ -825,7 +811,7 @@ class Ui_MainWindow(object):
         self.scrollArea_12.setWidgetResizable(True)
         self.scrollAreaWidgetContents_16 = QWidget()
         self.scrollAreaWidgetContents_16.setObjectName(u"scrollAreaWidgetContents_16")
-        self.scrollAreaWidgetContents_16.setGeometry(QRect(0, 0, 401, 380))
+        self.scrollAreaWidgetContents_16.setGeometry(QRect(0, 0, 99, 99))
         self.gridLayout_44 = QGridLayout(self.scrollAreaWidgetContents_16)
         self.gridLayout_44.setObjectName(u"gridLayout_44")
         self.logfileTextarea = QPlainTextEdit(self.scrollAreaWidgetContents_16)
@@ -843,9 +829,9 @@ class Ui_MainWindow(object):
 
         self.logfileOpenButton = QPushButton(self.page)
         self.logfileOpenButton.setObjectName(u"logfileOpenButton")
-        icon18 = QIcon()
-        icon18.addFile(u":/assets/img/icons/edit.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.logfileOpenButton.setIcon(icon18)
+        icon16 = QIcon()
+        icon16.addFile(u":/assets/img/icons/edit.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.logfileOpenButton.setIcon(icon16)
 
         self.gridLayout_45.addWidget(self.logfileOpenButton, 2, 1, 1, 1)
 
@@ -865,7 +851,7 @@ class Ui_MainWindow(object):
         self.scrollArea_13.setWidgetResizable(True)
         self.scrollAreaWidgetContents_18 = QWidget()
         self.scrollAreaWidgetContents_18.setObjectName(u"scrollAreaWidgetContents_18")
-        self.scrollAreaWidgetContents_18.setGeometry(QRect(0, 0, 268, 380))
+        self.scrollAreaWidgetContents_18.setGeometry(QRect(0, 0, 99, 99))
         self.gridLayout_46 = QGridLayout(self.scrollAreaWidgetContents_18)
         self.gridLayout_46.setObjectName(u"gridLayout_46")
         self.logfileList = QListWidget(self.scrollAreaWidgetContents_18)
@@ -897,20 +883,20 @@ class Ui_MainWindow(object):
         self.splitter_5.setObjectName(u"splitter_5")
         self.splitter_5.setOrientation(Qt.Orientation.Horizontal)
         self.MultiplayerTabList = QListWidget(self.splitter_5)
-        icon19 = QIcon()
-        icon19.addFile(u":/assets/img/sonic.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon17 = QIcon()
+        icon17.addFile(u":/assets/img/sonic.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        __qlistwidgetitem7 = QListWidgetItem(self.MultiplayerTabList)
+        __qlistwidgetitem7.setFont(font1);
+        __qlistwidgetitem7.setIcon(icon17);
+        __qlistwidgetitem8 = QListWidgetItem(self.MultiplayerTabList)
+        __qlistwidgetitem8.setFont(font1);
+        __qlistwidgetitem8.setIcon(icon2);
+        __qlistwidgetitem9 = QListWidgetItem(self.MultiplayerTabList)
+        __qlistwidgetitem9.setFont(font1);
+        __qlistwidgetitem9.setIcon(icon1);
         __qlistwidgetitem10 = QListWidgetItem(self.MultiplayerTabList)
         __qlistwidgetitem10.setFont(font1);
-        __qlistwidgetitem10.setIcon(icon19);
-        __qlistwidgetitem11 = QListWidgetItem(self.MultiplayerTabList)
-        __qlistwidgetitem11.setFont(font1);
-        __qlistwidgetitem11.setIcon(icon2);
-        __qlistwidgetitem12 = QListWidgetItem(self.MultiplayerTabList)
-        __qlistwidgetitem12.setFont(font1);
-        __qlistwidgetitem12.setIcon(icon1);
-        __qlistwidgetitem13 = QListWidgetItem(self.MultiplayerTabList)
-        __qlistwidgetitem13.setFont(font1);
-        __qlistwidgetitem13.setIcon(icon3);
+        __qlistwidgetitem10.setIcon(icon3);
         self.MultiplayerTabList.setObjectName(u"MultiplayerTabList")
         self.splitter_5.addWidget(self.MultiplayerTabList)
         self.MultiplayerStackedWidget = QStackedWidget(self.splitter_5)
@@ -924,7 +910,7 @@ class Ui_MainWindow(object):
         self.scrollArea_5.setWidgetResizable(True)
         self.scrollAreaWidgetContents_5 = QWidget()
         self.scrollAreaWidgetContents_5.setObjectName(u"scrollAreaWidgetContents_5")
-        self.scrollAreaWidgetContents_5.setGeometry(QRect(0, 0, 388, 539))
+        self.scrollAreaWidgetContents_5.setGeometry(QRect(0, 0, 389, 529))
         self.gridLayout_5 = QGridLayout(self.scrollAreaWidgetContents_5)
         self.gridLayout_5.setObjectName(u"gridLayout_5")
         self.verticalSpacer_2 = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
@@ -958,22 +944,22 @@ class Ui_MainWindow(object):
 
         self.PlayerSkinInput = QComboBox(self.groupBox_7)
         self.PlayerSkinInput.addItem("")
+        self.PlayerSkinInput.addItem(icon17, "")
+        icon18 = QIcon()
+        icon18.addFile(u":/assets/img/tails.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.PlayerSkinInput.addItem(icon18, "")
+        icon19 = QIcon()
+        icon19.addFile(u":/assets/img/knuckles.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.PlayerSkinInput.addItem(icon19, "")
         icon20 = QIcon()
-        icon20.addFile(u":/assets/img/tails.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon20.addFile(u":/assets/img/rosy.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.PlayerSkinInput.addItem(icon20, "")
         icon21 = QIcon()
-        icon21.addFile(u":/assets/img/knuckles.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon21.addFile(u":/assets/img/fang.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.PlayerSkinInput.addItem(icon21, "")
         icon22 = QIcon()
-        icon22.addFile(u":/assets/img/rosy.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon22.addFile(u":/assets/img/metal.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.PlayerSkinInput.addItem(icon22, "")
-        icon23 = QIcon()
-        icon23.addFile(u":/assets/img/fang.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.PlayerSkinInput.addItem(icon23, "")
-        icon24 = QIcon()
-        icon24.addFile(u":/assets/img/metal.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.PlayerSkinInput.addItem(icon24, "")
         self.PlayerSkinInput.setObjectName(u"PlayerSkinInput")
         sizePolicy6.setHeightForWidth(self.PlayerSkinInput.sizePolicy().hasHeightForWidth())
         self.PlayerSkinInput.setSizePolicy(sizePolicy6)
@@ -1153,96 +1139,53 @@ class Ui_MainWindow(object):
         self.stackedWidgetPage1.setObjectName(u"stackedWidgetPage1")
         self.gridLayout_32 = QGridLayout(self.stackedWidgetPage1)
         self.gridLayout_32.setObjectName(u"gridLayout_32")
+        self.horizontalSpacer_6 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.gridLayout_32.addItem(self.horizontalSpacer_6, 2, 3, 1, 1)
+
         self.BrowseNetgameJoinButton = QPushButton(self.stackedWidgetPage1)
         self.BrowseNetgameJoinButton.setObjectName(u"BrowseNetgameJoinButton")
         self.BrowseNetgameJoinButton.setIcon(icon9)
 
-        self.gridLayout_32.addWidget(self.BrowseNetgameJoinButton, 2, 5, 1, 2)
-
-        self.RefreshButton = QPushButton(self.stackedWidgetPage1)
-        self.RefreshButton.setObjectName(u"RefreshButton")
-        self.RefreshButton.setIcon(icon7)
-
-        self.gridLayout_32.addWidget(self.RefreshButton, 0, 6, 1, 1)
-
-        self.BrowseNetgameTable = QTableWidget(self.stackedWidgetPage1)
-        if (self.BrowseNetgameTable.columnCount() < 7):
-            self.BrowseNetgameTable.setColumnCount(7)
-        __qtablewidgetitem = QTableWidgetItem()
-        self.BrowseNetgameTable.setHorizontalHeaderItem(0, __qtablewidgetitem)
-        __qtablewidgetitem1 = QTableWidgetItem()
-        self.BrowseNetgameTable.setHorizontalHeaderItem(1, __qtablewidgetitem1)
-        __qtablewidgetitem2 = QTableWidgetItem()
-        self.BrowseNetgameTable.setHorizontalHeaderItem(2, __qtablewidgetitem2)
-        __qtablewidgetitem3 = QTableWidgetItem()
-        self.BrowseNetgameTable.setHorizontalHeaderItem(3, __qtablewidgetitem3)
-        __qtablewidgetitem4 = QTableWidgetItem()
-        self.BrowseNetgameTable.setHorizontalHeaderItem(4, __qtablewidgetitem4)
-        __qtablewidgetitem5 = QTableWidgetItem()
-        self.BrowseNetgameTable.setHorizontalHeaderItem(5, __qtablewidgetitem5)
-        __qtablewidgetitem6 = QTableWidgetItem()
-        self.BrowseNetgameTable.setHorizontalHeaderItem(6, __qtablewidgetitem6)
-        if (self.BrowseNetgameTable.rowCount() < 1):
-            self.BrowseNetgameTable.setRowCount(1)
-        __qtablewidgetitem7 = QTableWidgetItem()
-        self.BrowseNetgameTable.setVerticalHeaderItem(0, __qtablewidgetitem7)
-        __qtablewidgetitem8 = QTableWidgetItem()
-        __qtablewidgetitem8.setTextAlignment(Qt.AlignCenter);
-        __qtablewidgetitem8.setFlags(Qt.ItemIsSelectable|Qt.ItemIsEnabled);
-        self.BrowseNetgameTable.setItem(0, 0, __qtablewidgetitem8)
-        __qtablewidgetitem9 = QTableWidgetItem()
-        __qtablewidgetitem9.setTextAlignment(Qt.AlignCenter);
-        __qtablewidgetitem9.setFlags(Qt.ItemIsSelectable|Qt.ItemIsEnabled);
-        self.BrowseNetgameTable.setItem(0, 1, __qtablewidgetitem9)
-        __qtablewidgetitem10 = QTableWidgetItem()
-        __qtablewidgetitem10.setTextAlignment(Qt.AlignCenter);
-        __qtablewidgetitem10.setFlags(Qt.ItemIsSelectable|Qt.ItemIsEnabled);
-        self.BrowseNetgameTable.setItem(0, 3, __qtablewidgetitem10)
-        __qtablewidgetitem11 = QTableWidgetItem()
-        __qtablewidgetitem11.setTextAlignment(Qt.AlignCenter);
-        __qtablewidgetitem11.setFlags(Qt.ItemIsSelectable|Qt.ItemIsEnabled);
-        self.BrowseNetgameTable.setItem(0, 4, __qtablewidgetitem11)
-        __qtablewidgetitem12 = QTableWidgetItem()
-        __qtablewidgetitem12.setTextAlignment(Qt.AlignCenter);
-        __qtablewidgetitem12.setFlags(Qt.ItemIsSelectable|Qt.ItemIsEnabled);
-        self.BrowseNetgameTable.setItem(0, 5, __qtablewidgetitem12)
-        self.BrowseNetgameTable.setObjectName(u"BrowseNetgameTable")
-        sizePolicy5.setHeightForWidth(self.BrowseNetgameTable.sizePolicy().hasHeightForWidth())
-        self.BrowseNetgameTable.setSizePolicy(sizePolicy5)
-        self.BrowseNetgameTable.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
-        self.BrowseNetgameTable.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
-        self.BrowseNetgameTable.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.BrowseNetgameTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.BrowseNetgameTable.horizontalHeader().setCascadingSectionResizes(True)
-        self.BrowseNetgameTable.verticalHeader().setVisible(False)
-
-        self.gridLayout_32.addWidget(self.BrowseNetgameTable, 1, 0, 1, 7)
-
-        self.MSStatusLabel = QLabel(self.stackedWidgetPage1)
-        self.MSStatusLabel.setObjectName(u"MSStatusLabel")
-
-        self.gridLayout_32.addWidget(self.MSStatusLabel, 2, 0, 1, 2)
-
-        self.SaveNetgameButton = QPushButton(self.stackedWidgetPage1)
-        self.SaveNetgameButton.setObjectName(u"SaveNetgameButton")
-        icon25 = QIcon()
-        icon25.addFile(u":/assets/img/icons/bookmark-new.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.SaveNetgameButton.setIcon(icon25)
-
-        self.gridLayout_32.addWidget(self.SaveNetgameButton, 2, 3, 1, 2)
-
-        self.horizontalSpacer_7 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout_32.addItem(self.horizontalSpacer_7, 0, 1, 1, 3)
+        self.gridLayout_32.addWidget(self.BrowseNetgameJoinButton, 2, 6, 1, 2)
 
         self.MSSelectionLabel = QLabel(self.stackedWidgetPage1)
         self.MSSelectionLabel.setObjectName(u"MSSelectionLabel")
 
         self.gridLayout_32.addWidget(self.MSSelectionLabel, 0, 0, 1, 1)
 
-        self.horizontalSpacer_6 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.RefreshButton = QPushButton(self.stackedWidgetPage1)
+        self.RefreshButton.setObjectName(u"RefreshButton")
+        self.RefreshButton.setIcon(icon7)
 
-        self.gridLayout_32.addItem(self.horizontalSpacer_6, 2, 2, 1, 1)
+        self.gridLayout_32.addWidget(self.RefreshButton, 0, 7, 1, 1)
+
+        self.SaveNetgameButton = QPushButton(self.stackedWidgetPage1)
+        self.SaveNetgameButton.setObjectName(u"SaveNetgameButton")
+        icon23 = QIcon()
+        icon23.addFile(u":/assets/img/icons/bookmark-new.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.SaveNetgameButton.setIcon(icon23)
+
+        self.gridLayout_32.addWidget(self.SaveNetgameButton, 2, 4, 1, 2)
+
+        self.BrowseNetgameTable = QTableView(self.stackedWidgetPage1)
+        self.BrowseNetgameTable.setObjectName(u"BrowseNetgameTable")
+        sizePolicy5.setHeightForWidth(self.BrowseNetgameTable.sizePolicy().hasHeightForWidth())
+        self.BrowseNetgameTable.setSizePolicy(sizePolicy5)
+        self.BrowseNetgameTable.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self.BrowseNetgameTable.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
+        self.BrowseNetgameTable.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.BrowseNetgameTable.setAlternatingRowColors(True)
+        self.BrowseNetgameTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.BrowseNetgameTable.horizontalHeader().setHighlightSections(True)
+        self.BrowseNetgameTable.verticalHeader().setDefaultSectionSize(28)
+
+        self.gridLayout_32.addWidget(self.BrowseNetgameTable, 1, 0, 1, 8)
+
+        self.MSStatusLabel = QLabel(self.stackedWidgetPage1)
+        self.MSStatusLabel.setObjectName(u"MSStatusLabel")
+
+        self.gridLayout_32.addWidget(self.MSStatusLabel, 2, 0, 1, 3)
 
         self.BrowseMSCombobox = QComboBox(self.stackedWidgetPage1)
         self.BrowseMSCombobox.addItem("")
@@ -1252,7 +1195,7 @@ class Ui_MainWindow(object):
         self.BrowseMSCombobox.setMinimumSize(QSize(80, 0))
         self.BrowseMSCombobox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
 
-        self.gridLayout_32.addWidget(self.BrowseMSCombobox, 0, 4, 1, 2)
+        self.gridLayout_32.addWidget(self.BrowseMSCombobox, 0, 1, 1, 6)
 
         self.MultiplayerStackedWidget.addWidget(self.stackedWidgetPage1)
         self.stackedWidgetPage2 = QWidget()
@@ -1291,26 +1234,6 @@ class Ui_MainWindow(object):
 
         self.gridLayout_43.addWidget(self.JoinBookmarkButton, 1, 1, 1, 1)
 
-        self.SavedNetgameTable = QTableWidget(self.groupBox_20)
-        if (self.SavedNetgameTable.columnCount() < 3):
-            self.SavedNetgameTable.setColumnCount(3)
-        __qtablewidgetitem13 = QTableWidgetItem()
-        self.SavedNetgameTable.setHorizontalHeaderItem(0, __qtablewidgetitem13)
-        __qtablewidgetitem14 = QTableWidgetItem()
-        self.SavedNetgameTable.setHorizontalHeaderItem(1, __qtablewidgetitem14)
-        __qtablewidgetitem15 = QTableWidgetItem()
-        self.SavedNetgameTable.setHorizontalHeaderItem(2, __qtablewidgetitem15)
-        self.SavedNetgameTable.setObjectName(u"SavedNetgameTable")
-        sizePolicy4.setHeightForWidth(self.SavedNetgameTable.sizePolicy().hasHeightForWidth())
-        self.SavedNetgameTable.setSizePolicy(sizePolicy4)
-        self.SavedNetgameTable.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
-        self.SavedNetgameTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
-        self.SavedNetgameTable.horizontalHeader().setCascadingSectionResizes(True)
-        self.SavedNetgameTable.verticalHeader().setVisible(False)
-        self.SavedNetgameTable.verticalHeader().setCascadingSectionResizes(True)
-
-        self.gridLayout_43.addWidget(self.SavedNetgameTable, 0, 0, 1, 4)
-
         self.horizontalSpacer_10 = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.gridLayout_43.addItem(self.horizontalSpacer_10, 1, 0, 1, 1)
@@ -1326,6 +1249,20 @@ class Ui_MainWindow(object):
         self.DeleteServerButton.setIcon(icon5)
 
         self.gridLayout_43.addWidget(self.DeleteServerButton, 1, 3, 1, 1)
+
+        self.SavedNetgameTable = QTableView(self.groupBox_20)
+        self.SavedNetgameTable.setObjectName(u"SavedNetgameTable")
+        sizePolicy4.setHeightForWidth(self.SavedNetgameTable.sizePolicy().hasHeightForWidth())
+        self.SavedNetgameTable.setSizePolicy(sizePolicy4)
+        self.SavedNetgameTable.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self.SavedNetgameTable.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
+        self.SavedNetgameTable.setAlternatingRowColors(True)
+        self.SavedNetgameTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+        self.SavedNetgameTable.horizontalHeader().setHighlightSections(True)
+        self.SavedNetgameTable.verticalHeader().setDefaultSectionSize(28)
+        self.SavedNetgameTable.verticalHeader().setHighlightSections(True)
+
+        self.gridLayout_43.addWidget(self.SavedNetgameTable, 0, 0, 1, 4)
 
 
         self.verticalLayout_28.addWidget(self.groupBox_20)
@@ -1346,7 +1283,7 @@ class Ui_MainWindow(object):
         self.scrollArea_4.setWidgetResizable(True)
         self.scrollAreaWidgetContents_4 = QWidget()
         self.scrollAreaWidgetContents_4.setObjectName(u"scrollAreaWidgetContents_4")
-        self.scrollAreaWidgetContents_4.setGeometry(QRect(0, 0, 487, 714))
+        self.scrollAreaWidgetContents_4.setGeometry(QRect(0, 0, 492, 701))
         self.verticalLayout_2 = QVBoxLayout(self.scrollAreaWidgetContents_4)
         self.verticalLayout_2.setObjectName(u"verticalLayout_2")
         self.groupBox_11 = QGroupBox(self.scrollAreaWidgetContents_4)
@@ -1598,7 +1535,7 @@ class Ui_MainWindow(object):
         self.scrollArea_10.setWidgetResizable(True)
         self.scrollAreaWidgetContents_10 = QWidget()
         self.scrollAreaWidgetContents_10.setObjectName(u"scrollAreaWidgetContents_10")
-        self.scrollAreaWidgetContents_10.setGeometry(QRect(0, 0, 449, 872))
+        self.scrollAreaWidgetContents_10.setGeometry(QRect(0, 0, 446, 862))
         self.verticalLayout_30 = QVBoxLayout(self.scrollAreaWidgetContents_10)
         self.verticalLayout_30.setObjectName(u"verticalLayout_30")
         self.HostingMapGroupBox = QGroupBox(self.scrollAreaWidgetContents_10)
@@ -1953,7 +1890,7 @@ class Ui_MainWindow(object):
         self.scrollArea_9.setWidgetResizable(True)
         self.scrollAreaWidgetContents_9 = QWidget()
         self.scrollAreaWidgetContents_9.setObjectName(u"scrollAreaWidgetContents_9")
-        self.scrollAreaWidgetContents_9.setGeometry(QRect(0, 0, 247, 266))
+        self.scrollAreaWidgetContents_9.setGeometry(QRect(0, 0, 247, 262))
         self.verticalLayout_4 = QVBoxLayout(self.scrollAreaWidgetContents_9)
         self.verticalLayout_4.setObjectName(u"verticalLayout_4")
         self.CoopSettingsCheckbox = QCheckBox(self.scrollAreaWidgetContents_9)
@@ -2036,7 +1973,7 @@ class Ui_MainWindow(object):
         self.scrollArea_3.setWidgetResizable(True)
         self.scrollAreaWidgetContents_3 = QWidget()
         self.scrollAreaWidgetContents_3.setObjectName(u"scrollAreaWidgetContents_3")
-        self.scrollAreaWidgetContents_3.setGeometry(QRect(0, 0, 551, 702))
+        self.scrollAreaWidgetContents_3.setGeometry(QRect(0, 0, 556, 693))
         self.gridLayout_18 = QGridLayout(self.scrollAreaWidgetContents_3)
         self.gridLayout_18.setObjectName(u"gridLayout_18")
         self.RingslingerSettingsGroupbox = QGroupBox(self.scrollAreaWidgetContents_3)
@@ -2243,7 +2180,7 @@ class Ui_MainWindow(object):
         self.scrollArea_8.setWidgetResizable(True)
         self.scrollAreaWidgetContents_8 = QWidget()
         self.scrollAreaWidgetContents_8.setObjectName(u"scrollAreaWidgetContents_8")
-        self.scrollAreaWidgetContents_8.setGeometry(QRect(0, 0, 255, 197))
+        self.scrollAreaWidgetContents_8.setGeometry(QRect(0, 0, 257, 194))
         self.verticalLayout_16 = QVBoxLayout(self.scrollAreaWidgetContents_8)
         self.verticalLayout_16.setObjectName(u"verticalLayout_16")
         self.CircuitraceSettingsCheckbox = QCheckBox(self.scrollAreaWidgetContents_8)
@@ -2308,7 +2245,7 @@ class Ui_MainWindow(object):
         self.scrollArea_7.setWidgetResizable(True)
         self.scrollAreaWidgetContents_7 = QWidget()
         self.scrollAreaWidgetContents_7.setObjectName(u"scrollAreaWidgetContents_7")
-        self.scrollAreaWidgetContents_7.setGeometry(QRect(0, 0, 665, 1082))
+        self.scrollAreaWidgetContents_7.setGeometry(QRect(0, 0, 662, 1064))
         self.verticalLayout_10 = QVBoxLayout(self.scrollAreaWidgetContents_7)
         self.verticalLayout_10.setObjectName(u"verticalLayout_10")
         self.textEdit = QTextEdit(self.scrollAreaWidgetContents_7)
@@ -2857,12 +2794,12 @@ class Ui_MainWindow(object):
         self.verticalLayout_6.addWidget(self.CheatInput)
 
         self.SettingsTabList = QListWidget(self.frame)
-        __qlistwidgetitem14 = QListWidgetItem(self.SettingsTabList)
-        __qlistwidgetitem14.setFont(font1);
-        __qlistwidgetitem14.setIcon(icon2);
-        __qlistwidgetitem15 = QListWidgetItem(self.SettingsTabList)
-        __qlistwidgetitem15.setFont(font1);
-        __qlistwidgetitem15.setIcon(icon);
+        __qlistwidgetitem11 = QListWidgetItem(self.SettingsTabList)
+        __qlistwidgetitem11.setFont(font1);
+        __qlistwidgetitem11.setIcon(icon2);
+        __qlistwidgetitem12 = QListWidgetItem(self.SettingsTabList)
+        __qlistwidgetitem12.setFont(font1);
+        __qlistwidgetitem12.setIcon(icon);
         self.SettingsTabList.setObjectName(u"SettingsTabList")
         sizePolicy5.setHeightForWidth(self.SettingsTabList.sizePolicy().hasHeightForWidth())
         self.SettingsTabList.setSizePolicy(sizePolicy5)
@@ -2976,47 +2913,34 @@ class Ui_MainWindow(object):
         self.groupBox_8.setObjectName(u"groupBox_8")
         self.gridLayout_39 = QGridLayout(self.groupBox_8)
         self.gridLayout_39.setObjectName(u"gridLayout_39")
-        self.RSSRemoveButton = QPushButton(self.groupBox_8)
-        self.RSSRemoveButton.setObjectName(u"RSSRemoveButton")
-        self.RSSRemoveButton.setEnabled(False)
-        self.RSSRemoveButton.setIcon(icon5)
-        self.RSSRemoveButton.setFlat(True)
-
-        self.gridLayout_39.addWidget(self.RSSRemoveButton, 2, 5, 1, 1)
-
-        self.RSSFeedList = QListWidget(self.groupBox_8)
-        QListWidgetItem(self.RSSFeedList)
-        QListWidgetItem(self.RSSFeedList)
-        QListWidgetItem(self.RSSFeedList)
-        QListWidgetItem(self.RSSFeedList)
-        self.RSSFeedList.setObjectName(u"RSSFeedList")
-
-        self.gridLayout_39.addWidget(self.RSSFeedList, 0, 0, 1, 6)
-
         self.horizontalSpacer_8 = QSpacerItem(20, 40, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.gridLayout_39.addItem(self.horizontalSpacer_8, 2, 1, 1, 1)
 
-        self.RSSMovedownButton = QPushButton(self.groupBox_8)
-        self.RSSMovedownButton.setObjectName(u"RSSMovedownButton")
-        self.RSSMovedownButton.setEnabled(False)
-        self.RSSMovedownButton.setIcon(icon15)
+        self.RSSFeedList = QListView(self.groupBox_8)
+        self.RSSFeedList.setObjectName(u"RSSFeedList")
+        self.RSSFeedList.setAcceptDrops(True)
+        self.RSSFeedList.setDragEnabled(True)
+        self.RSSFeedList.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.RSSFeedList.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.RSSFeedList.setAlternatingRowColors(True)
+        self.RSSFeedList.setMovement(QListView.Movement.Snap)
 
-        self.gridLayout_39.addWidget(self.RSSMovedownButton, 2, 3, 1, 1)
+        self.gridLayout_39.addWidget(self.RSSFeedList, 0, 0, 1, 4)
 
         self.RSSAddButton = QPushButton(self.groupBox_8)
         self.RSSAddButton.setObjectName(u"RSSAddButton")
         self.RSSAddButton.setIcon(icon6)
         self.RSSAddButton.setFlat(True)
 
-        self.gridLayout_39.addWidget(self.RSSAddButton, 2, 4, 1, 1)
+        self.gridLayout_39.addWidget(self.RSSAddButton, 2, 2, 1, 1)
 
-        self.RSSMoveupButton = QPushButton(self.groupBox_8)
-        self.RSSMoveupButton.setObjectName(u"RSSMoveupButton")
-        self.RSSMoveupButton.setEnabled(False)
-        self.RSSMoveupButton.setIcon(icon16)
+        self.RSSRemoveButton = QPushButton(self.groupBox_8)
+        self.RSSRemoveButton.setObjectName(u"RSSRemoveButton")
+        self.RSSRemoveButton.setIcon(icon5)
+        self.RSSRemoveButton.setFlat(True)
 
-        self.gridLayout_39.addWidget(self.RSSMoveupButton, 2, 2, 1, 1)
+        self.gridLayout_39.addWidget(self.RSSRemoveButton, 2, 3, 1, 1)
 
 
         self.gridLayout_8.addWidget(self.groupBox_8, 0, 0, 1, 1)
@@ -3032,7 +2956,7 @@ class Ui_MainWindow(object):
         self.scrollArea.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QWidget()
         self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
-        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 686, 458))
+        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 100, 95))
         self.verticalLayout_21 = QVBoxLayout(self.scrollAreaWidgetContents)
         self.verticalLayout_21.setObjectName(u"verticalLayout_21")
         self.scrollArea_11 = QScrollArea(self.scrollAreaWidgetContents)
@@ -3040,7 +2964,7 @@ class Ui_MainWindow(object):
         self.scrollArea_11.setWidgetResizable(True)
         self.scrollAreaWidgetContents_11 = QWidget()
         self.scrollAreaWidgetContents_11.setObjectName(u"scrollAreaWidgetContents_11")
-        self.scrollAreaWidgetContents_11.setGeometry(QRect(0, 0, 674, 446))
+        self.scrollAreaWidgetContents_11.setGeometry(QRect(0, 0, 472, 723))
         self.verticalLayout_18 = QVBoxLayout(self.scrollAreaWidgetContents_11)
         self.verticalLayout_18.setObjectName(u"verticalLayout_18")
         self.verticalSpacer_12 = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
@@ -3052,7 +2976,48 @@ class Ui_MainWindow(object):
         self.groupBox_35.setEnabled(True)
         self.verticalLayout_36 = QVBoxLayout(self.groupBox_35)
         self.verticalLayout_36.setObjectName(u"verticalLayout_36")
-        self.textBrowser_2 = QTextBrowser(self.groupBox_35)
+        self.groupBox_36 = QGroupBox(self.groupBox_35)
+        self.groupBox_36.setObjectName(u"groupBox_36")
+        self.verticalLayout_38 = QVBoxLayout(self.groupBox_36)
+        self.verticalLayout_38.setObjectName(u"verticalLayout_38")
+        self.ModsourceSrb2mbSrb2Checkbox = QCheckBox(self.groupBox_36)
+        self.ModsourceSrb2mbSrb2Checkbox.setObjectName(u"ModsourceSrb2mbSrb2Checkbox")
+        icon24 = QIcon()
+        icon24.addFile(u":/assets/img/icons/srb2mb.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.ModsourceSrb2mbSrb2Checkbox.setIcon(icon24)
+        self.ModsourceSrb2mbSrb2Checkbox.setChecked(True)
+
+        self.verticalLayout_38.addWidget(self.ModsourceSrb2mbSrb2Checkbox)
+
+        self.ModsourceSrb2mbSrb2PortsCheckbox = QCheckBox(self.groupBox_36)
+        self.ModsourceSrb2mbSrb2PortsCheckbox.setObjectName(u"ModsourceSrb2mbSrb2PortsCheckbox")
+        self.ModsourceSrb2mbSrb2PortsCheckbox.setIcon(icon24)
+        self.ModsourceSrb2mbSrb2PortsCheckbox.setChecked(True)
+
+        self.verticalLayout_38.addWidget(self.ModsourceSrb2mbSrb2PortsCheckbox)
+
+        self.ModsourceSrb2mbSrb2KartCheckbox = QCheckBox(self.groupBox_36)
+        self.ModsourceSrb2mbSrb2KartCheckbox.setObjectName(u"ModsourceSrb2mbSrb2KartCheckbox")
+        self.ModsourceSrb2mbSrb2KartCheckbox.setIcon(icon24)
+        self.ModsourceSrb2mbSrb2KartCheckbox.setChecked(True)
+
+        self.verticalLayout_38.addWidget(self.ModsourceSrb2mbSrb2KartCheckbox)
+
+        self.ModsourceSrb2mbDrrrCheckbox = QCheckBox(self.groupBox_36)
+        self.ModsourceSrb2mbDrrrCheckbox.setObjectName(u"ModsourceSrb2mbDrrrCheckbox")
+        self.ModsourceSrb2mbDrrrCheckbox.setIcon(icon24)
+        self.ModsourceSrb2mbDrrrCheckbox.setChecked(True)
+
+        self.verticalLayout_38.addWidget(self.ModsourceSrb2mbDrrrCheckbox)
+
+
+        self.verticalLayout_36.addWidget(self.groupBox_36)
+
+        self.groupBox_37 = QGroupBox(self.groupBox_35)
+        self.groupBox_37.setObjectName(u"groupBox_37")
+        self.verticalLayout_35 = QVBoxLayout(self.groupBox_37)
+        self.verticalLayout_35.setObjectName(u"verticalLayout_35")
+        self.textBrowser_2 = QTextBrowser(self.groupBox_37)
         self.textBrowser_2.setObjectName(u"textBrowser_2")
         sizePolicy8 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding)
         sizePolicy8.setHorizontalStretch(0)
@@ -3060,64 +3025,91 @@ class Ui_MainWindow(object):
         sizePolicy8.setHeightForWidth(self.textBrowser_2.sizePolicy().hasHeightForWidth())
         self.textBrowser_2.setSizePolicy(sizePolicy8)
 
-        self.verticalLayout_36.addWidget(self.textBrowser_2)
+        self.verticalLayout_35.addWidget(self.textBrowser_2)
 
-        self.ModsourceMBCheckbox = QCheckBox(self.groupBox_35)
-        self.ModsourceMBCheckbox.setObjectName(u"ModsourceMBCheckbox")
-        icon26 = QIcon()
-        icon26.addFile(u":/assets/img/icons/srb2mb.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.ModsourceMBCheckbox.setIcon(icon26)
-        self.ModsourceMBCheckbox.setChecked(True)
+        self.ModsourceWSBlueSrb2Checkbox = QCheckBox(self.groupBox_37)
+        self.ModsourceWSBlueSrb2Checkbox.setObjectName(u"ModsourceWSBlueSrb2Checkbox")
+        icon25 = QIcon()
+        icon25.addFile(u":/assets/img/icons/wsblue.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.ModsourceWSBlueSrb2Checkbox.setIcon(icon25)
 
-        self.verticalLayout_36.addWidget(self.ModsourceMBCheckbox)
+        self.verticalLayout_35.addWidget(self.ModsourceWSBlueSrb2Checkbox)
 
-        self.ModsourceGamebananaCheckbox = QCheckBox(self.groupBox_35)
-        self.ModsourceGamebananaCheckbox.setObjectName(u"ModsourceGamebananaCheckbox")
-        self.ModsourceGamebananaCheckbox.setEnabled(True)
-        icon27 = QIcon()
-        icon27.addFile(u":/assets/img/icons/gamebanana.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.ModsourceGamebananaCheckbox.setIcon(icon27)
+        self.ModsourceWSBlueSrb2KartCheckbox = QCheckBox(self.groupBox_37)
+        self.ModsourceWSBlueSrb2KartCheckbox.setObjectName(u"ModsourceWSBlueSrb2KartCheckbox")
+        self.ModsourceWSBlueSrb2KartCheckbox.setIcon(icon25)
 
-        self.verticalLayout_36.addWidget(self.ModsourceGamebananaCheckbox)
+        self.verticalLayout_35.addWidget(self.ModsourceWSBlueSrb2KartCheckbox)
 
-        self.ModsourceSkybaseCheckbox = QCheckBox(self.groupBox_35)
-        self.ModsourceSkybaseCheckbox.setObjectName(u"ModsourceSkybaseCheckbox")
-        self.ModsourceSkybaseCheckbox.setEnabled(True)
-        icon28 = QIcon()
-        icon28.addFile(u":/assets/img/icons/skybase.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.ModsourceSkybaseCheckbox.setIcon(icon28)
+        self.ModsourceWSBlueDrrrCheckbox = QCheckBox(self.groupBox_37)
+        self.ModsourceWSBlueDrrrCheckbox.setObjectName(u"ModsourceWSBlueDrrrCheckbox")
+        self.ModsourceWSBlueDrrrCheckbox.setIcon(icon25)
 
-        self.verticalLayout_36.addWidget(self.ModsourceSkybaseCheckbox)
+        self.verticalLayout_35.addWidget(self.ModsourceWSBlueDrrrCheckbox)
 
-        self.ModsourceWSBlueCheckbox = QCheckBox(self.groupBox_35)
-        self.ModsourceWSBlueCheckbox.setObjectName(u"ModsourceWSBlueCheckbox")
-        icon29 = QIcon()
-        icon29.addFile(u":/assets/img/icons/wsblue.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.ModsourceWSBlueCheckbox.setIcon(icon29)
-
-        self.verticalLayout_36.addWidget(self.ModsourceWSBlueCheckbox)
-
-        self.ModsourceWSRedCheckbox = QCheckBox(self.groupBox_35)
-        self.ModsourceWSRedCheckbox.setObjectName(u"ModsourceWSRedCheckbox")
-        icon30 = QIcon()
-        icon30.addFile(u":/assets/img/icons/wsred.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.ModsourceWSRedCheckbox.setIcon(icon30)
-
-        self.verticalLayout_36.addWidget(self.ModsourceWSRedCheckbox)
-
-        self.line_4 = QFrame(self.groupBox_35)
+        self.line_4 = QFrame(self.groupBox_37)
         self.line_4.setObjectName(u"line_4")
         self.line_4.setFrameShape(QFrame.Shape.HLine)
         self.line_4.setFrameShadow(QFrame.Shadow.Sunken)
 
-        self.verticalLayout_36.addWidget(self.line_4)
+        self.verticalLayout_35.addWidget(self.line_4)
 
-        self.ModsourceGameserverCheckbox = QCheckBox(self.groupBox_35)
+        self.ModsourceWSRedSrb2Checkbox = QCheckBox(self.groupBox_37)
+        self.ModsourceWSRedSrb2Checkbox.setObjectName(u"ModsourceWSRedSrb2Checkbox")
+        icon26 = QIcon()
+        icon26.addFile(u":/assets/img/icons/wsred.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.ModsourceWSRedSrb2Checkbox.setIcon(icon26)
+
+        self.verticalLayout_35.addWidget(self.ModsourceWSRedSrb2Checkbox)
+
+        self.ModsourceWSRedSrb2KartCheckbox = QCheckBox(self.groupBox_37)
+        self.ModsourceWSRedSrb2KartCheckbox.setObjectName(u"ModsourceWSRedSrb2KartCheckbox")
+        self.ModsourceWSRedSrb2KartCheckbox.setIcon(icon26)
+
+        self.verticalLayout_35.addWidget(self.ModsourceWSRedSrb2KartCheckbox)
+
+        self.ModsourceWSRedDrrrCheckbox = QCheckBox(self.groupBox_37)
+        self.ModsourceWSRedDrrrCheckbox.setObjectName(u"ModsourceWSRedDrrrCheckbox")
+        self.ModsourceWSRedDrrrCheckbox.setIcon(icon26)
+
+        self.verticalLayout_35.addWidget(self.ModsourceWSRedDrrrCheckbox)
+
+
+        self.verticalLayout_36.addWidget(self.groupBox_37)
+
+        self.groupBox_39 = QGroupBox(self.groupBox_35)
+        self.groupBox_39.setObjectName(u"groupBox_39")
+        self.verticalLayout_39 = QVBoxLayout(self.groupBox_39)
+        self.verticalLayout_39.setObjectName(u"verticalLayout_39")
+        self.ModsourceSkybaseCheckbox = QCheckBox(self.groupBox_39)
+        self.ModsourceSkybaseCheckbox.setObjectName(u"ModsourceSkybaseCheckbox")
+        self.ModsourceSkybaseCheckbox.setEnabled(True)
+        icon27 = QIcon()
+        icon27.addFile(u":/assets/img/icons/skybase.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.ModsourceSkybaseCheckbox.setIcon(icon27)
+
+        self.verticalLayout_39.addWidget(self.ModsourceSkybaseCheckbox)
+
+        self.ModsourceGamebananaCheckbox = QCheckBox(self.groupBox_39)
+        self.ModsourceGamebananaCheckbox.setObjectName(u"ModsourceGamebananaCheckbox")
+        self.ModsourceGamebananaCheckbox.setEnabled(True)
+        icon28 = QIcon()
+        icon28.addFile(u":/assets/img/icons/gamebanana.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.ModsourceGamebananaCheckbox.setIcon(icon28)
+
+        self.verticalLayout_39.addWidget(self.ModsourceGamebananaCheckbox)
+
+        self.ModsourceGameserverCheckbox = QCheckBox(self.groupBox_39)
         self.ModsourceGameserverCheckbox.setObjectName(u"ModsourceGameserverCheckbox")
-        self.ModsourceGameserverCheckbox.setIcon(icon2)
+        icon29 = QIcon()
+        icon29.addFile(u":/assets/img/icons/server.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.ModsourceGameserverCheckbox.setIcon(icon29)
         self.ModsourceGameserverCheckbox.setChecked(True)
 
-        self.verticalLayout_36.addWidget(self.ModsourceGameserverCheckbox)
+        self.verticalLayout_39.addWidget(self.ModsourceGameserverCheckbox)
+
+
+        self.verticalLayout_36.addWidget(self.groupBox_39)
 
 
         self.verticalLayout_18.addWidget(self.groupBox_35)
@@ -3216,11 +3208,14 @@ class Ui_MainWindow(object):
         MainWindow.setCentralWidget(self.centralwidget)
 
         self.retranslateUi(MainWindow)
+        self.SettingsTabList.currentRowChanged.connect(self.SettingsStackedWidget.setCurrentIndex)
+        self.SingleplayerTabList.currentRowChanged.connect(self.GameContentStackedWidget.setCurrentIndex)
+        self.MultiplayerTabList.currentRowChanged.connect(self.MultiplayerStackedWidget.setCurrentIndex)
 
-        self.MainTabsStackedWidget.setCurrentIndex(0)
-        self.GameContentStackedWidget.setCurrentIndex(3)
+        self.MainTabsStackedWidget.setCurrentIndex(4)
+        self.GameContentStackedWidget.setCurrentIndex(1)
         self.tabWidget.setCurrentIndex(0)
-        self.MultiplayerStackedWidget.setCurrentIndex(1)
+        self.MultiplayerStackedWidget.setCurrentIndex(2)
         self.PlayerSkinInput.setCurrentIndex(-1)
         self.PlayerColorInput.setCurrentIndex(-1)
         self.HostGameTabwidget.setCurrentIndex(0)
@@ -3337,17 +3332,6 @@ class Ui_MainWindow(object):
         self.GameExecFilePathBrowse.setText(QCoreApplication.translate("MainWindow", u"Browse...", None))
         self.label_31.setText(QCoreApplication.translate("MainWindow", u"Specify where SRB2 will look for it's assets (e.g. \"srb2.pk3\")", None))
         self.groupBox_22.setTitle(QCoreApplication.translate("MainWindow", u"Active Mods", None))
-
-        __sortingEnabled2 = self.GameFilesList.isSortingEnabled()
-        self.GameFilesList.setSortingEnabled(False)
-        ___qlistwidgetitem5 = self.GameFilesList.item(0)
-        ___qlistwidgetitem5.setText(QCoreApplication.translate("MainWindow", u"place.wad", None));
-        ___qlistwidgetitem6 = self.GameFilesList.item(1)
-        ___qlistwidgetitem6.setText(QCoreApplication.translate("MainWindow", u"hold.pk3", None));
-        ___qlistwidgetitem7 = self.GameFilesList.item(2)
-        ___qlistwidgetitem7.setText(QCoreApplication.translate("MainWindow", u"er.lua", None));
-        self.GameFilesList.setSortingEnabled(__sortingEnabled2)
-
 #if QT_CONFIG(tooltip)
         self.GameFilesDownButton.setToolTip(QCoreApplication.translate("MainWindow", u"Move down", None))
 #endif // QT_CONFIG(tooltip)
@@ -3373,10 +3357,6 @@ class Ui_MainWindow(object):
         self.groupBox_34.setTitle(QCoreApplication.translate("MainWindow", u"Available Mods", None))
         self.SearchModsInput.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Search", None))
 #if QT_CONFIG(tooltip)
-        self.SearchModHelpButton.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>Search your mod sources</p><p>keywords:</p><p>category:maps<br/>category:characters<br/>category:lua<br/>category:assets<br/>category:misc</p></body></html>", None))
-#endif // QT_CONFIG(tooltip)
-        self.SearchModHelpButton.setText("")
-#if QT_CONFIG(tooltip)
         self.SearchModPageInput.setToolTip(QCoreApplication.translate("MainWindow", u"Page", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
@@ -3384,28 +3364,31 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.SearchModsButton.setText("")
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_3), QCoreApplication.translate("MainWindow", u"Search", None))
-        self.ModTypeCombo.setItemText(0, QCoreApplication.translate("MainWindow", u"Maps", None))
-        self.ModTypeCombo.setItemText(1, QCoreApplication.translate("MainWindow", u"Characters", None))
-        self.ModTypeCombo.setItemText(2, QCoreApplication.translate("MainWindow", u"Lua", None))
-        self.ModTypeCombo.setItemText(3, QCoreApplication.translate("MainWindow", u"Assets", None))
-        self.ModTypeCombo.setItemText(4, QCoreApplication.translate("MainWindow", u"Misc", None))
+        self.ModTypeCombo.setItemText(0, QCoreApplication.translate("MainWindow", u"3D Models", None))
+        self.ModTypeCombo.setItemText(1, QCoreApplication.translate("MainWindow", u"Assets", None))
+        self.ModTypeCombo.setItemText(2, QCoreApplication.translate("MainWindow", u"Characters", None))
+        self.ModTypeCombo.setItemText(3, QCoreApplication.translate("MainWindow", u"Custom Gametypes", None))
+        self.ModTypeCombo.setItemText(4, QCoreApplication.translate("MainWindow", u"Lua", None))
+        self.ModTypeCombo.setItemText(5, QCoreApplication.translate("MainWindow", u"Maps", None))
+        self.ModTypeCombo.setItemText(6, QCoreApplication.translate("MainWindow", u"Misc", None))
+        self.ModTypeCombo.setItemText(7, QCoreApplication.translate("MainWindow", u"Player Colors", None))
 
 #if QT_CONFIG(tooltip)
         self.ModPageInput.setToolTip(QCoreApplication.translate("MainWindow", u"Page", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
-        self.RefreshModsButton.setToolTip(QCoreApplication.translate("MainWindow", u"Refresh Mods", None))
+        self.BrowseModsButton.setToolTip(QCoreApplication.translate("MainWindow", u"Refresh Mods", None))
 #endif // QT_CONFIG(tooltip)
-        self.RefreshModsButton.setText("")
+        self.BrowseModsButton.setText("")
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tab_4), QCoreApplication.translate("MainWindow", u"Browse", None))
 
-        __sortingEnabled3 = self.ModsList.isSortingEnabled()
+        __sortingEnabled2 = self.ModsList.isSortingEnabled()
         self.ModsList.setSortingEnabled(False)
-        ___qlistwidgetitem8 = self.ModsList.item(0)
-        ___qlistwidgetitem8.setText(QCoreApplication.translate("MainWindow", u"Right click elements for more options", None));
-        ___qlistwidgetitem9 = self.ModsList.item(1)
-        ___qlistwidgetitem9.setText(QCoreApplication.translate("MainWindow", u"(Tip: You can also enable more sources in the settings)", None));
-        self.ModsList.setSortingEnabled(__sortingEnabled3)
+        ___qlistwidgetitem5 = self.ModsList.item(0)
+        ___qlistwidgetitem5.setText(QCoreApplication.translate("MainWindow", u"Right click elements for more options", None));
+        ___qlistwidgetitem6 = self.ModsList.item(1)
+        ___qlistwidgetitem6.setText(QCoreApplication.translate("MainWindow", u"(Tip: You can also enable more sources in the settings)", None));
+        self.ModsList.setSortingEnabled(__sortingEnabled2)
 
         self.AdddownloadtolaunchmodsCheckbox.setText(QCoreApplication.translate("MainWindow", u"Add finished download to active mods", None))
         self.groupBox_32.setTitle(QCoreApplication.translate("MainWindow", u"Download Directory", None))
@@ -3422,17 +3405,17 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.logfileRefreshButton.setText(QCoreApplication.translate("MainWindow", u"Refresh", None))
 
-        __sortingEnabled4 = self.MultiplayerTabList.isSortingEnabled()
+        __sortingEnabled3 = self.MultiplayerTabList.isSortingEnabled()
         self.MultiplayerTabList.setSortingEnabled(False)
-        ___qlistwidgetitem10 = self.MultiplayerTabList.item(0)
-        ___qlistwidgetitem10.setText(QCoreApplication.translate("MainWindow", u"Player Settings", None));
-        ___qlistwidgetitem11 = self.MultiplayerTabList.item(1)
-        ___qlistwidgetitem11.setText(QCoreApplication.translate("MainWindow", u"Master Server", None));
-        ___qlistwidgetitem12 = self.MultiplayerTabList.item(2)
-        ___qlistwidgetitem12.setText(QCoreApplication.translate("MainWindow", u"Join directly", None));
-        ___qlistwidgetitem13 = self.MultiplayerTabList.item(3)
-        ___qlistwidgetitem13.setText(QCoreApplication.translate("MainWindow", u"Hosting", None));
-        self.MultiplayerTabList.setSortingEnabled(__sortingEnabled4)
+        ___qlistwidgetitem7 = self.MultiplayerTabList.item(0)
+        ___qlistwidgetitem7.setText(QCoreApplication.translate("MainWindow", u"Player Settings", None));
+        ___qlistwidgetitem8 = self.MultiplayerTabList.item(1)
+        ___qlistwidgetitem8.setText(QCoreApplication.translate("MainWindow", u"Master Server", None));
+        ___qlistwidgetitem9 = self.MultiplayerTabList.item(2)
+        ___qlistwidgetitem9.setText(QCoreApplication.translate("MainWindow", u"Join directly", None));
+        ___qlistwidgetitem10 = self.MultiplayerTabList.item(3)
+        ___qlistwidgetitem10.setText(QCoreApplication.translate("MainWindow", u"Hosting", None));
+        self.MultiplayerTabList.setSortingEnabled(__sortingEnabled3)
 
         self.groupBox_4.setTitle(QCoreApplication.translate("MainWindow", u"Select a Character", None))
         self.PlayerSkinImage.setText("")
@@ -3569,54 +3552,19 @@ class Ui_MainWindow(object):
         self.PlayerNameInput.setText("")
         self.PlayerNameInput.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Sonic", None))
         self.BrowseNetgameJoinButton.setText(QCoreApplication.translate("MainWindow", u"Join", None))
+        self.MSSelectionLabel.setText(QCoreApplication.translate("MainWindow", u"Master Server", None))
 #if QT_CONFIG(tooltip)
         self.RefreshButton.setToolTip(QCoreApplication.translate("MainWindow", u"Update", None))
 #endif // QT_CONFIG(tooltip)
         self.RefreshButton.setText("")
-        ___qtablewidgetitem = self.BrowseNetgameTable.horizontalHeaderItem(0)
-        ___qtablewidgetitem.setText(QCoreApplication.translate("MainWindow", u"Status", None));
-        ___qtablewidgetitem1 = self.BrowseNetgameTable.horizontalHeaderItem(1)
-        ___qtablewidgetitem1.setText(QCoreApplication.translate("MainWindow", u"Title", None));
-        ___qtablewidgetitem2 = self.BrowseNetgameTable.horizontalHeaderItem(2)
-        ___qtablewidgetitem2.setText(QCoreApplication.translate("MainWindow", u"Gametype", None));
-        ___qtablewidgetitem3 = self.BrowseNetgameTable.horizontalHeaderItem(3)
-        ___qtablewidgetitem3.setText(QCoreApplication.translate("MainWindow", u"Version", None));
-        ___qtablewidgetitem4 = self.BrowseNetgameTable.horizontalHeaderItem(4)
-        ___qtablewidgetitem4.setText(QCoreApplication.translate("MainWindow", u"Room", None));
-        ___qtablewidgetitem5 = self.BrowseNetgameTable.horizontalHeaderItem(5)
-        ___qtablewidgetitem5.setText(QCoreApplication.translate("MainWindow", u"Origin", None));
-        ___qtablewidgetitem6 = self.BrowseNetgameTable.horizontalHeaderItem(6)
-        ___qtablewidgetitem6.setText(QCoreApplication.translate("MainWindow", u"Players", None));
-
-        __sortingEnabled5 = self.BrowseNetgameTable.isSortingEnabled()
-        self.BrowseNetgameTable.setSortingEnabled(False)
-        ___qtablewidgetitem7 = self.BrowseNetgameTable.item(0, 0)
-        ___qtablewidgetitem7.setText(QCoreApplication.translate("MainWindow", u"Battle CTF", None));
-        ___qtablewidgetitem8 = self.BrowseNetgameTable.item(0, 1)
-        ___qtablewidgetitem8.setText(QCoreApplication.translate("MainWindow", u"Earless Adventure", None));
-        ___qtablewidgetitem9 = self.BrowseNetgameTable.item(0, 3)
-        ___qtablewidgetitem9.setText(QCoreApplication.translate("MainWindow", u"2.2.10", None));
-        ___qtablewidgetitem10 = self.BrowseNetgameTable.item(0, 4)
-        ___qtablewidgetitem10.setText(QCoreApplication.translate("MainWindow", u"Standard", None));
-        ___qtablewidgetitem11 = self.BrowseNetgameTable.item(0, 5)
-        ___qtablewidgetitem11.setText(QCoreApplication.translate("MainWindow", u"mb.srb2.org", None));
-        self.BrowseNetgameTable.setSortingEnabled(__sortingEnabled5)
-
-        self.MSStatusLabel.setText(QCoreApplication.translate("MainWindow", u"Click \"Update\" to download a list of servers.", None))
         self.SaveNetgameButton.setText(QCoreApplication.translate("MainWindow", u"Bookmark", None))
-        self.MSSelectionLabel.setText(QCoreApplication.translate("MainWindow", u"Master Server", None))
-        self.BrowseMSCombobox.setItemText(0, QCoreApplication.translate("MainWindow", u"ms.srb2.org", None))
+        self.MSStatusLabel.setText(QCoreApplication.translate("MainWindow", u"Click \"Update\" to download a list of servers.", None))
+        self.BrowseMSCombobox.setItemText(0, QCoreApplication.translate("MainWindow", u"http://ms.weissblatt.cc/snitch", None))
 
         self.groupBox_19.setTitle(QCoreApplication.translate("MainWindow", u"Join by address", None))
         self.JoinAddressButton.setText(QCoreApplication.translate("MainWindow", u"Join", None))
         self.groupBox_20.setTitle(QCoreApplication.translate("MainWindow", u"Bookmarks", None))
         self.JoinBookmarkButton.setText(QCoreApplication.translate("MainWindow", u"Join Bookmark", None))
-        ___qtablewidgetitem12 = self.SavedNetgameTable.horizontalHeaderItem(0)
-        ___qtablewidgetitem12.setText(QCoreApplication.translate("MainWindow", u"Title", None));
-        ___qtablewidgetitem13 = self.SavedNetgameTable.horizontalHeaderItem(1)
-        ___qtablewidgetitem13.setText(QCoreApplication.translate("MainWindow", u"IP", None));
-        ___qtablewidgetitem14 = self.SavedNetgameTable.horizontalHeaderItem(2)
-        ___qtablewidgetitem14.setText(QCoreApplication.translate("MainWindow", u"Port", None));
 #if QT_CONFIG(tooltip)
         self.AddServerButton.setToolTip(QCoreApplication.translate("MainWindow", u"Add Bookmark", None))
 #endif // QT_CONFIG(tooltip)
@@ -4023,13 +3971,13 @@ class Ui_MainWindow(object):
                         "ve a server to place the metadata on for now.</span></p></body></html>", None))
         self.CheatInput.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Quick Access (e.g. \"masterserver\",\"rss\")", None))
 
-        __sortingEnabled6 = self.SettingsTabList.isSortingEnabled()
+        __sortingEnabled4 = self.SettingsTabList.isSortingEnabled()
         self.SettingsTabList.setSortingEnabled(False)
-        ___qlistwidgetitem14 = self.SettingsTabList.item(0)
-        ___qlistwidgetitem14.setText(QCoreApplication.translate("MainWindow", u"Master Servers", None));
-        ___qlistwidgetitem15 = self.SettingsTabList.item(1)
-        ___qlistwidgetitem15.setText(QCoreApplication.translate("MainWindow", u"RSS Settings", None));
-        self.SettingsTabList.setSortingEnabled(__sortingEnabled6)
+        ___qlistwidgetitem11 = self.SettingsTabList.item(0)
+        ___qlistwidgetitem11.setText(QCoreApplication.translate("MainWindow", u"Master Servers", None));
+        ___qlistwidgetitem12 = self.SettingsTabList.item(1)
+        ___qlistwidgetitem12.setText(QCoreApplication.translate("MainWindow", u"RSS Settings", None));
+        self.SettingsTabList.setSortingEnabled(__sortingEnabled4)
 
         self.groupBox_17.setTitle(QCoreApplication.translate("MainWindow", u"Master Servers", None))
         self.MSListSaveButton.setText("")
@@ -4052,24 +4000,15 @@ class Ui_MainWindow(object):
         self.SnitchmsgLabel.setText(QCoreApplication.translate("MainWindow", u"Select two servers and click the button to snitch.", None))
         self.label_25.setText(QCoreApplication.translate("MainWindow", u"Destination", None))
         self.groupBox_8.setTitle(QCoreApplication.translate("MainWindow", u"RSS Feeds", None))
-        self.RSSRemoveButton.setText("")
-
-        __sortingEnabled7 = self.RSSFeedList.isSortingEnabled()
-        self.RSSFeedList.setSortingEnabled(False)
-        ___qlistwidgetitem16 = self.RSSFeedList.item(0)
-        ___qlistwidgetitem16.setText(QCoreApplication.translate("MainWindow", u"https://srb2.org/feed", None));
-        ___qlistwidgetitem17 = self.RSSFeedList.item(1)
-        ___qlistwidgetitem17.setText(QCoreApplication.translate("MainWindow", u"https://mb.srb2.org.org/forums/-/index.rss", None));
-        ___qlistwidgetitem18 = self.RSSFeedList.item(2)
-        ___qlistwidgetitem18.setText(QCoreApplication.translate("MainWindow", u"https://srb2workshop.org/forums/-/index.rss", None));
-        ___qlistwidgetitem19 = self.RSSFeedList.item(3)
-        ___qlistwidgetitem19.setText(QCoreApplication.translate("MainWindow", u"https://www.sonicstadium.org/feed/", None));
-        self.RSSFeedList.setSortingEnabled(__sortingEnabled7)
-
-        self.RSSMovedownButton.setText("")
         self.RSSAddButton.setText("")
-        self.RSSMoveupButton.setText("")
+        self.RSSRemoveButton.setText("")
         self.groupBox_35.setTitle(QCoreApplication.translate("MainWindow", u"Mod Repositories", None))
+        self.groupBox_36.setTitle(QCoreApplication.translate("MainWindow", u"SRB2 Message Board", None))
+        self.ModsourceSrb2mbSrb2Checkbox.setText(QCoreApplication.translate("MainWindow", u"Sonic Robo Blast 2", None))
+        self.ModsourceSrb2mbSrb2PortsCheckbox.setText(QCoreApplication.translate("MainWindow", u"Sonic Robo Blast 2 Ports", None))
+        self.ModsourceSrb2mbSrb2KartCheckbox.setText(QCoreApplication.translate("MainWindow", u"SRB2Kart", None))
+        self.ModsourceSrb2mbDrrrCheckbox.setText(QCoreApplication.translate("MainWindow", u"Dr. Robotnik's Ring Racers ", None))
+        self.groupBox_37.setTitle(QCoreApplication.translate("MainWindow", u"SRB2 Workshop (unofficial; \"Red Sphere\" non-compliant)", None))
         self.textBrowser_2.setHtml(QCoreApplication.translate("MainWindow", u"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\" \"http://www.w3.org/TR/REC-html40/strict.dtd\">\n"
 "<html><head><meta name=\"qrichtext\" content=\"1\" /><meta charset=\"utf-8\" /><style type=\"text/css\">\n"
 "p, li { white-space: pre-wrap; }\n"
@@ -4086,11 +4025,15 @@ class Ui_MainWindow(object):
 "<p align=\"center\" style=\" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\"><span style=\" font-family:'CMU Serif Medium'; font-weight:600;\">YOU HAVE BEEN WARNED!!</span></p>\n"
 "<p align=\"center\" style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px; font-family:'CMU Serif Medium'; font-weight:600;\"><br /></p>\n"
 "<p align=\"center\" style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px; font-family:'CMU Serif Medium'; font-weight:600;\"><br /></p></body></html>", None))
-        self.ModsourceMBCheckbox.setText(QCoreApplication.translate("MainWindow", u"Official SRB2 Message Board", None))
-        self.ModsourceGamebananaCheckbox.setText(QCoreApplication.translate("MainWindow", u"SRB2 Gamebanana (unofficial)", None))
+        self.ModsourceWSBlueSrb2Checkbox.setText(QCoreApplication.translate("MainWindow", u"\"Blue Sphere\" for SRB2 (unofficial)", None))
+        self.ModsourceWSBlueSrb2KartCheckbox.setText(QCoreApplication.translate("MainWindow", u"\"Blue Sphere\" for SRB2Kart (unofficial)", None))
+        self.ModsourceWSBlueDrrrCheckbox.setText(QCoreApplication.translate("MainWindow", u"\"Blue Sphere\" for Dr. Robotnik's Ring Racers (unofficial)", None))
+        self.ModsourceWSRedSrb2Checkbox.setText(QCoreApplication.translate("MainWindow", u"\"Red Sphere\" for SRB2 (non-compliant; unofficial)", None))
+        self.ModsourceWSRedSrb2KartCheckbox.setText(QCoreApplication.translate("MainWindow", u"\"Red Sphere\" for SRB2Kart (non-compliant; unofficial)", None))
+        self.ModsourceWSRedDrrrCheckbox.setText(QCoreApplication.translate("MainWindow", u"\"Red Sphere\" for Dr. Robotnik's Ring Racers (non-compliant; unofficial)", None))
+        self.groupBox_39.setTitle(QCoreApplication.translate("MainWindow", u"Other", None))
         self.ModsourceSkybaseCheckbox.setText(QCoreApplication.translate("MainWindow", u"SRB2 Skybase (unofficial)", None))
-        self.ModsourceWSBlueCheckbox.setText(QCoreApplication.translate("MainWindow", u"SRB2 Workshop \"Blue Sphere\" (unofficial)", None))
-        self.ModsourceWSRedCheckbox.setText(QCoreApplication.translate("MainWindow", u"SRB2 Workshop \"Red Sphere\" (non-compliant; unofficial)", None))
+        self.ModsourceGamebananaCheckbox.setText(QCoreApplication.translate("MainWindow", u"SRB2 Gamebanana (unofficial)", None))
 #if QT_CONFIG(tooltip)
         self.ModsourceGameserverCheckbox.setToolTip(QCoreApplication.translate("MainWindow", u"Since SRB2 v2.2.15, game servers can refer HTTP servers for external downloads. This option allows LiquidLauncher to fetch addons directly from any Netgame's referenced HTTP endpoint.", None))
 #endif // QT_CONFIG(tooltip)
