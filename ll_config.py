@@ -33,6 +33,7 @@ DEFAULT_GLOBAL_SETTINGS = {
     "devsettings": {
         "http_user_agent": http_headers["User-Agent"],
         "verbose_serverinfo": False,
+        "show_unresponsive_netgames": False,
     },
     "masterservers": DEFAULT_MASTER_SERVERS,
 }

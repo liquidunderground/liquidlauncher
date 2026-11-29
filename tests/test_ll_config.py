@@ -99,6 +99,7 @@ def test_general_config_creates_defaults(tmp_path):
     assert (tmp_path / "config.toml").is_file()
     assert (tmp_path / "bookmarks.toml").is_file()
     assert config.load()["masterservers"]
+    assert config.load()["devsettings"]["show_unresponsive_netgames"] is False
 
 
 def test_general_config_round_trip(tmp_path):
@@ -107,6 +108,7 @@ def test_general_config_round_trip(tmp_path):
     settings["current_profile"] = "custom.toml"
     settings["rss"] = ["https://example.com/feed.rss"]
     settings["devsettings"]["verbose_serverinfo"] = True
+    settings["devsettings"]["show_unresponsive_netgames"] = True
 
     config.save(settings)
 
@@ -114,6 +116,7 @@ def test_general_config_round_trip(tmp_path):
     assert loaded["current_profile"] == "custom.toml"
     assert loaded["rss"] == ["https://example.com/feed.rss"]
     assert loaded["devsettings"]["verbose_serverinfo"] is True
+    assert loaded["devsettings"]["show_unresponsive_netgames"] is True
 
 
 def test_general_config_fills_missing_keys(tmp_path):
@@ -125,6 +128,7 @@ def test_general_config_fills_missing_keys(tmp_path):
 
     assert loaded["current_profile"] == "custom.toml"
     assert loaded["devsettings"]["http_user_agent"]
+    assert loaded["devsettings"]["show_unresponsive_netgames"] is False
     assert loaded["masterservers"]
 
 

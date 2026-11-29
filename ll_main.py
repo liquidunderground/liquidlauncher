@@ -1051,14 +1051,19 @@ class MainWindow(QMainWindow):
             return
 
         netgames = ll_models.unique_netgames(server_list)
+        show_unresponsive = self._show_unresponsive_netgames()
 
         # Show cached responsive endpoints immediately while their fresh
-        # query runs.
+        # query runs. In debug mode every discovered endpoint is admitted.
         for netgame in netgames:
             status = self.netgame_cache.get_or_create(netgame.key)
             netgame._status = status
-            if status.serverinfo is not None:
-                target_model.add_live_netgame(netgame, generation)
+            if show_unresponsive or status.serverinfo is not None:
+                target_model.add_live_netgame(
+                    netgame,
+                    generation,
+                    allow_unresponsive=show_unresponsive,
+                )
 
         # Query every unique endpoint for fresh live data.
         for netgame in netgames:
@@ -1067,6 +1072,11 @@ class MainWindow(QMainWindow):
                 target_model=target_model,
                 generation=generation,
             ))
+
+    def _show_unresponsive_netgames(self):
+        settings = getattr(self, "global_settings", None) or {}
+        devsettings = settings.get("devsettings") or {}
+        return bool(devsettings.get("show_unresponsive_netgames", False))
 
     def join_selected_netgame_browse(self):
 
@@ -1427,6 +1437,7 @@ class MainWindow(QMainWindow):
             "devsettings": {
                 "http_user_agent": self.ui.UseragentInput.text(),
                 "verbose_serverinfo": self.ui.VerboseServerinfoCheckbox.isChecked(),
+                "show_unresponsive_netgames": self.ui.ShowunresponsivenetgamesCheckbox.isChecked(),
             },
             "masterservers": self.settings_get_ms_list()
         }
@@ -1644,6 +1655,9 @@ class MainWindow(QMainWindow):
     def apply_global_settings_to_gui(self):
         self.ui.UseragentInput.setText(self.global_settings["devsettings"]["http_user_agent"])
         self.ui.VerboseServerinfoCheckbox.setChecked( self.global_settings["devsettings"]["verbose_serverinfo"])
+        self.ui.ShowunresponsivenetgamesCheckbox.setChecked(
+            self.global_settings["devsettings"].get("show_unresponsive_netgames", False)
+        )
 
         self.rss_model.clear()
         if self.global_settings["rss"] != None:
