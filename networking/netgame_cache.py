@@ -18,7 +18,7 @@ class NetgameKey:
 
 class NetgameStatus:
     """Shared live query state for a physical endpoint."""
-    __slots__ = ("key", "serverinfo", "playerinfo", "http_source",
+    __slots__ = ("key", "serverinfo", "playerinfo", "http_source", "ping",
                  "querying", "last_query", "error", "_lock")
 
     def __init__(
@@ -27,11 +27,13 @@ class NetgameStatus:
         serverinfo=None,
         playerinfo=None,
         http_source=None,
+        ping=None,
     ) -> None:
         object.__setattr__(self, "key", key)
         object.__setattr__(self, "serverinfo", serverinfo)
         object.__setattr__(self, "playerinfo", playerinfo)
         object.__setattr__(self, "http_source", http_source)
+        object.__setattr__(self, "ping", ping)
         object.__setattr__(self, "querying", False)
         object.__setattr__(self, "last_query", None)
         object.__setattr__(self, "error", None)
@@ -94,7 +96,7 @@ class NetgameStatus:
     def snapshot(self) -> Tuple[Any, ...]:
         """Return a tuple that mod‑source can iterate over."""
         return (self.serverinfo, self.playerinfo, self.http_source,
-                self.key)
+                self.ping, self.key)
 
 
 class NetgameCache:

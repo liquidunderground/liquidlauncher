@@ -318,15 +318,17 @@ def unique_netgames(netgames):
 
 class NetgameTableModel(QtCore.QAbstractTableModel):
 
-    column_fields = ("status", "name", "gametype", "version", "room", "origin")
+    column_fields = ("status", "name", "gametype", "version", "room", "origin", "ping")
+    headers = ["Status", "Name", "Gametype", "Version", "Room", "Origin", "Ping"]
 
     def __init__(self, parent=None, netgames=None, *args):
         super(NetgameTableModel, self).__init__(parent=parent)
         
-        self.netgames = netgames or []
         self.query_generation = 0
 
-        self.headers = ["Status", "Name", "Gametype", "Version", "Room", "Origin"]
+        self._sort_column = self.headers.index("Ping")
+        self._sort_order = Qt.SortOrder.AscendingOrder
+        self.netgames = self._sorted_netgames(netgames or [])
 
         pass
 
@@ -351,6 +353,114 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
         if callable(getter):
             return getter("serverinfo")
         return getattr(netgame, "serverinfo", None)
+
+    @staticmethod
+    def _ping_value(netgame):
+        getter = getattr(netgame, "get", None)
+        value = getter("ping") if callable(getter) else getattr(netgame, "ping", None)
+        if value is None:
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    def _sort_value(self, netgame, field):
+        if field == "status":
+            status = getattr(netgame, "_status", None)
+            if status is not None and status.is_ready and status.serverinfo is not None:
+                return (0, 0)
+            if status is not None and status.has_error:
+                return (2, 0)
+            return (1, 0)
+
+        if field == "ping":
+            ping = self._ping_value(netgame)
+            if ping is None:
+                return (1, 0.0)
+            return (0, ping)
+
+        getter = getattr(netgame, "get", None)
+        if callable(getter):
+            if field == "name":
+                value = getter("name_plain") or getter("name")
+            else:
+                value = getter(field)
+        else:
+            value = getattr(netgame, field, None)
+
+        text = "" if value is None else str(value)
+        return (1, "") if text == "" else (0, text.casefold())
+
+    def _sorted_netgames(self, netgames):
+        netgames = list(netgames)
+        if not 0 <= self._sort_column < len(self.column_fields):
+            return netgames
+
+        field = self.column_fields[self._sort_column]
+        reverse = self._sort_order == Qt.SortOrder.DescendingOrder
+
+        if field == "ping":
+            known = []
+            unknown = []
+            for netgame in netgames:
+                ping = self._ping_value(netgame)
+                if ping is None:
+                    unknown.append(netgame)
+                else:
+                    known.append((ping, netgame))
+            known.sort(key=lambda item: item[0], reverse=reverse)
+            return [netgame for _, netgame in known] + unknown
+
+        return sorted(
+            netgames,
+            key=lambda netgame: self._sort_value(netgame, field),
+            reverse=reverse,
+        )
+
+    def _reorder(self):
+        if len(self.netgames) < 2:
+            return
+
+        old_order = list(self.netgames)
+        new_order = self._sorted_netgames(old_order)
+        if new_order == old_order:
+            return
+
+        old_indexes = self.persistentIndexList()
+        new_positions = {id(netgame): row for row, netgame in enumerate(new_order)}
+        new_indexes = []
+        for index in old_indexes:
+            row = index.row()
+            target = new_positions.get(id(old_order[row])) if 0 <= row < len(old_order) else None
+            if target is None:
+                new_indexes.append(QtCore.QPersistentModelIndex())
+            else:
+                new_indexes.append(self.index(target, index.column()))
+
+        self.layoutAboutToBeChanged.emit()
+        self.netgames = new_order
+        self.changePersistentIndexList(old_indexes, new_indexes)
+        self.layoutChanged.emit()
+
+    def sort(self, column, order=Qt.SortOrder.AscendingOrder):
+        if not 0 <= column < len(self.column_fields):
+            return
+        try:
+            order = Qt.SortOrder(order)
+        except (TypeError, ValueError):
+            order = Qt.SortOrder.AscendingOrder
+        self._sort_column = column
+        self._sort_order = order
+        self._reorder()
+
+    @property
+    def sort_column(self):
+        return self._sort_column
+
+    @property
+    def sort_order(self):
+        return self._sort_order
 
     def add_live_netgame(self, netgame, generation=None):
         """Admit a live result into this table.
@@ -381,6 +491,7 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
         self.beginInsertRows(QtCore.QModelIndex(), row, row)
         self.netgames.insert(row, netgame)
         self.endInsertRows()
+        self._reorder()
 
     def appendNetgame(self, netgame):
         last_row = self.rowCount()
@@ -396,29 +507,37 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
 
     def replaceNetgames(self, new_netgames):
         self.beginResetModel()
-        self.netgames = new_netgames if new_netgames is not None else []
+        self.netgames = self._sorted_netgames(new_netgames if new_netgames is not None else [])
         self.endResetModel()
 
-    def status_changed(self, key):
-        """Emit dataChanged for the status column of rows whose netgame matches *key*."""
+    def _emit_key_changed(self, key):
         for row in range(len(self.netgames)):
             netgame = self.netgames[row]
             if getattr(netgame, "key", None) == key:
-                top_left = self.index(row, 0)
-                bottom_right = self.index(row, 0)
-                self.dataChanged.emit(top_left, bottom_right)
+                self.dataChanged.emit(
+                    self.index(row, 0),
+                    self.index(row, self.columnCount() - 1),
+                )
+
+    def status_changed(self, key):
+        """Re-sort and repaint the rows whose netgame matches *key*."""
+        self._reorder()
+        self._emit_key_changed(key)
 
     def apply_status(self, key, status):
         """Attach a shared NetgameStatus to every row with *key* and repaint it."""
-        for row in range(len(self.netgames)):
-            netgame = self.netgames[row]
+        matched = False
+        for netgame in self.netgames:
             if getattr(netgame, "key", None) != key:
                 continue
             netgame._status = status
-            self.dataChanged.emit(
-                self.index(row, 0),
-                self.index(row, self.columnCount() - 1),
-            )
+            matched = True
+
+        if not matched:
+            return
+
+        self._reorder()
+        self._emit_key_changed(key)
 
     def getNetgameByIndex(self, index):
         return self.netgames[index.row()]
@@ -466,6 +585,9 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
             field = self.column_fields[column]
             if field == "name":
                 return netgame.get("name_plain") or netgame.get("name")
+            if field == "ping":
+                ping = self._ping_value(netgame)
+                return None if ping is None else f"{round(ping)} ms"
             return netgame.get(field)
 
         return None

@@ -96,6 +96,14 @@ class MainWindow(QMainWindow):
         # Connect delegates
         self.ui.MasterServersTable.setItemDelegateForColumn(2, self.ms_api_delegate)
 
+        # Netgame tables sort interactively; ping ascending is the default.
+        for netgame_table in (self.ui.BrowseNetgameTable, self.ui.SavedNetgameTable):
+            netgame_table.setSortingEnabled(True)
+            netgame_table.sortByColumn(
+                ll_models.NetgameTableModel.headers.index("Ping"),
+                QtCore.Qt.SortOrder.AscendingOrder,
+            )
+
         # server ips stored internally so u don't dox people's ips if you're streaming or smth
         self.saved_server_ips = []
 
@@ -976,6 +984,10 @@ class MainWindow(QMainWindow):
         try:
             self.current_netgame_table_model = self.ms_model.get_NetgameTableModel(index)
             self.ui.BrowseNetgameTable.setModel(self.current_netgame_table_model)
+            self.ui.BrowseNetgameTable.sortByColumn(
+                self.current_netgame_table_model.sort_column,
+                self.current_netgame_table_model.sort_order,
+            )
             self.current_ms = self.ms_model.getMasterserverByRow(index)
         except Exception as e:
             print("Unable to change MS: ",e)
@@ -1014,6 +1026,7 @@ class MainWindow(QMainWindow):
             status.serverinfo = netgame.serverinfo
             status.playerinfo = netgame.playerinfo
             status.http_source = netgame.http_source
+            status.ping = getattr(netgame, "ping", None)
             status.error = None if netgame.serverinfo is not None else "Unreachable"
             status.finish_query()
 
@@ -1387,6 +1400,10 @@ class MainWindow(QMainWindow):
             self.current_ms = None
             self.current_netgame_table_model = ll_models.NetgameTableModel()
             self.ui.BrowseNetgameTable.setModel(self.current_netgame_table_model)
+            self.ui.BrowseNetgameTable.sortByColumn(
+                self.current_netgame_table_model.sort_column,
+                self.current_netgame_table_model.sort_order,
+            )
         return
 
     # Settings and profiles
