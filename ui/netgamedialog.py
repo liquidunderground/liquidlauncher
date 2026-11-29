@@ -26,7 +26,6 @@ class NetgameDialog(QtWidgets.QDialog):
         
     def setNetgame(self, netgame):
         self.netgame = netgame
-        self.refresh([self.netgame])
 
     def bookmark(self):
         self.parent().bookmark(self.netgame)
