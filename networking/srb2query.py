@@ -2,6 +2,7 @@ from enum import Enum
 from dataclasses import dataclass
 import struct
 import socket
+import time
 from collections import namedtuple
 
 MAX_WADPATH = 128
@@ -346,7 +347,15 @@ class SRB2Query:
 
     def askinfo(self):
         pkt = Packet(PacketType.PT_ASKINFO)
+        started = time.monotonic()
         self.send(pkt)
-        serverinfo = ServerInfoPacket(self.recv())
-        playerinfo = PlayerInfoPacket(self.recv())
-        return serverinfo, playerinfo
+        serverinfo_packet = self.recv()
+        ping_ms = (time.monotonic() - started) * 1000.0
+        serverinfo = ServerInfoPacket(serverinfo_packet)
+
+        try:
+            playerinfo = PlayerInfoPacket(self.recv())
+        except Exception:
+            playerinfo = None
+
+        return serverinfo, playerinfo, ping_ms

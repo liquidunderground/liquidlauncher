@@ -27,6 +27,7 @@ class Netgame():
 
         self.serverinfo = None
         self.playerinfo = None
+        self.ping = None
         self.http_source = None
         
         #self.query()
@@ -43,6 +44,8 @@ class Netgame():
                 return self._status.playerinfo
             if key in ("http_source", "httpsource"):
                 return self._status.http_source
+            if key == "ping":
+                return self._status.ping
 
         try:
             if self.playerinfo != None and key in self.playerinfo.__dict__.keys():
@@ -65,12 +68,18 @@ class Netgame():
         """
         try:
             print(f"Querying {self.url}")
-            serverinfo,playerinfo = srb2query.SRB2Query(str(self.ip), int(self.port)).askinfo()
+            result = srb2query.SRB2Query(str(self.ip), int(self.port)).askinfo()
+            if len(result) == 3:
+                serverinfo, playerinfo, ping = result
+            else:
+                serverinfo, playerinfo = result
+                ping = getattr(serverinfo, "ping", None)
             self.serverinfo = serverinfo
             self.playerinfo = playerinfo
+            self.ping = ping
             print(f"{self.ip}:{self.port} DATA {self.__dict__}")
 
-            metafiles = [f for f in serverinfo.filesneeded if not int.from_bytes(f["md5sum"], "big")]
+            metafiles = [f for f in getattr(serverinfo, "filesneeded", []) if not int.from_bytes(f["md5sum"], "big")]
             for mf in metafiles:
                 if mf["filename"]:
                     self.http_source = mf["filename"]
@@ -80,6 +89,7 @@ class Netgame():
             # Failsafe dummy values
             self.serverinfo = None
             self.playerinfo = None
+            self.ping = None
 
 
 

@@ -8,6 +8,7 @@ from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt
 
 import networking.ms_query as ms_query
+import networking.srb2query as srb2query
 from ll_config import GeneralConfig
 from ll_models import (
     DEFAULT_MASTER_SERVER,
@@ -394,3 +395,180 @@ def test_manual_refresh_keeps_failed_rows(qapp):
 
     assert model.rowCount() == 1
     assert model.netgames[0]._status.has_error
+
+
+def test_askinfo_measures_serverinfo_round_trip(monkeypatch):
+    query = srb2query.SRB2Query.__new__(srb2query.SRB2Query)
+    query.send = lambda request: None
+    received = iter([b"serverinfo", b"playerinfo"])
+    query.recv = lambda: next(received)
+
+    clock = iter([100.0, 100.042])
+    monkeypatch.setattr(srb2query.time, "monotonic", lambda: next(clock))
+
+    serverinfo = types.SimpleNamespace()
+    playerinfo = types.SimpleNamespace()
+    monkeypatch.setattr(srb2query, "ServerInfoPacket", lambda pkt: serverinfo)
+    monkeypatch.setattr(srb2query, "PlayerInfoPacket", lambda pkt: playerinfo)
+
+    result_serverinfo, result_playerinfo, ping = query.askinfo()
+
+    assert result_serverinfo is serverinfo
+    assert result_playerinfo is playerinfo
+    assert ping == pytest.approx(42.0)
+
+
+def test_askinfo_preserves_serverinfo_when_playerinfo_fails(monkeypatch):
+    query = srb2query.SRB2Query.__new__(srb2query.SRB2Query)
+    query.send = lambda request: None
+
+    calls = []
+
+    def recv():
+        calls.append(None)
+        if len(calls) == 1:
+            return b"serverinfo"
+        raise OSError("playerinfo timeout")
+
+    query.recv = recv
+    clock = iter([5.0, 5.035])
+    monkeypatch.setattr(srb2query.time, "monotonic", lambda: next(clock))
+
+    serverinfo = types.SimpleNamespace()
+    monkeypatch.setattr(srb2query, "ServerInfoPacket", lambda pkt: serverinfo)
+
+    result_serverinfo, result_playerinfo, ping = query.askinfo()
+
+    assert result_serverinfo is serverinfo
+    assert result_playerinfo is None
+    assert ping == pytest.approx(35.0)
+
+
+def test_netgame_query_stores_ping_and_allows_missing_playerinfo(monkeypatch):
+    serverinfo = types.SimpleNamespace(filesneeded=[])
+
+    class FakeQuery:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def askinfo(self):
+            return serverinfo, None, 42.0
+
+    monkeypatch.setattr(srb2query, "SRB2Query", FakeQuery)
+    netgame = Netgame("127.0.0.1", 5029)
+
+    netgame.query()
+
+    assert netgame.serverinfo is serverinfo
+    assert netgame.playerinfo is None
+    assert netgame.ping == pytest.approx(42.0)
+    assert netgame.get("ping") == pytest.approx(42.0)
+
+
+def test_netgame_status_proxies_ping(qapp):
+    cache = NetgameCache()
+    netgame = _make_netgame("127.0.0.1", 5029)
+    status = cache.get_or_create(netgame.key)
+    status.ping = 42.0
+
+    netgame._status = status
+
+    assert netgame.get("ping") == pytest.approx(42.0)
+
+
+def test_ping_formatting_and_unknown_values_sort_last(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    slow = _make_netgame("127.0.0.1", 5030, responsive=True)
+    slow.ping = 80
+    fast = _make_netgame("127.0.0.1", 5029, responsive=True)
+    fast.ping = 20
+    unknown = _make_netgame("127.0.0.1", 5031, responsive=True)
+
+    for netgame in (slow, unknown, fast):
+        assert model.add_live_netgame(netgame, generation)
+
+    ping_column = model.headers.index("Ping")
+    assert model.netgames == [fast, slow, unknown]
+    assert model.data(model.index(0, ping_column)) == "20 ms"
+    assert model.data(model.index(1, ping_column)) == "80 ms"
+    assert model.data(model.index(2, ping_column)) is None
+
+
+def test_sort_by_name_and_direction(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    beta = _make_netgame("127.0.0.1", 5030, responsive=True, name_plain="Beta")
+    alpha = _make_netgame("127.0.0.1", 5029, responsive=True, name_plain="Alpha")
+    gamma = _make_netgame("127.0.0.1", 5031, responsive=True, name_plain="Gamma")
+
+    for netgame in (beta, alpha, gamma):
+        assert model.add_live_netgame(netgame, generation)
+
+    name_column = model.headers.index("Name")
+    model.sort(name_column, Qt.SortOrder.AscendingOrder)
+    assert model.netgames == [alpha, beta, gamma]
+
+    model.sort(name_column, Qt.SortOrder.DescendingOrder)
+    assert model.netgames == [gamma, beta, alpha]
+
+
+def test_live_status_update_resorts_and_preserves_persistent_index(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    slow = _make_netgame("127.0.0.1", 5030, responsive=True)
+    fast = _make_netgame("127.0.0.1", 5029, responsive=True)
+    assert model.add_live_netgame(slow, generation)
+    assert model.add_live_netgame(fast, generation)
+
+    persistent = QtCore.QPersistentModelIndex(
+        model.index(0, model.headers.index("Name"))
+    )
+    assert persistent.row() == 0
+
+    fast_status = NetgameStatus(fast.key, serverinfo=fast.serverinfo, ping=20)
+    model.apply_status(fast.key, fast_status)
+    assert model.netgames == [fast, slow]
+    assert persistent.row() == 1
+
+    slow_status = NetgameStatus(slow.key, serverinfo=slow.serverinfo, ping=10)
+    model.apply_status(slow.key, slow_status)
+    assert model.netgames == [slow, fast]
+    assert persistent.row() == 0
+
+
+def test_ping_update_fans_out_to_matching_rows_only(qapp):
+    browse_model = NetgameTableModel()
+    bookmark_model = NetgameTableModel()
+    window = _bare_main_window(browse_model, bookmark_model=bookmark_model)
+
+    browse_generation = browse_model.begin_query()
+    bookmark_generation = bookmark_model.begin_query()
+
+    result = _make_netgame("127.0.0.1", 5029, responsive=True)
+    result.ping = 42
+    bookmark_match = _make_netgame("127.0.0.1", 5029, responsive=True)
+    bookmark_other = _make_netgame("127.0.0.1", 5030, responsive=True)
+
+    assert browse_model.add_live_netgame(result, browse_generation)
+    assert bookmark_model.add_live_netgame(bookmark_match, bookmark_generation)
+    assert bookmark_model.add_live_netgame(bookmark_other, bookmark_generation)
+
+    window.netgame_update_finish([result])
+
+    ping_column = browse_model.headers.index("Ping")
+    assert browse_model.data(browse_model.index(0, ping_column)) == "42 ms"
+
+    match_row = next(
+        row for row in range(bookmark_model.rowCount())
+        if bookmark_model.getNetgameByRow(row).key == result.key
+    )
+    other_row = next(
+        row for row in range(bookmark_model.rowCount())
+        if bookmark_model.getNetgameByRow(row).key == bookmark_other.key
+    )
+    assert bookmark_model.data(bookmark_model.index(match_row, ping_column)) == "42 ms"
+    assert bookmark_model.data(bookmark_model.index(other_row, ping_column)) is None

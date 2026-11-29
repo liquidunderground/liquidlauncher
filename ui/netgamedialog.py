@@ -102,7 +102,8 @@ class NetgameDialog(QtWidgets.QDialog):
 
             # Refill players table
             self.ui.PlayersTable.clear()
-            for p in self.netgame.playerinfo.players:
+            playerinfo = self.netgame.get("playerinfo")
+            for p in getattr(playerinfo, "players", None) or []:
                 item = QtWidgets.QListWidgetItem()
                 item.setText(p["name"])
                 if p["team"]:
