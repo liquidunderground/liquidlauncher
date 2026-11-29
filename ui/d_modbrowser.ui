@@ -1,0 +1,518 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Dialog</class>
+ <widget class="QDialog" name="Dialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>773</width>
+    <height>771</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Dialog</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout_3">
+   <item>
+    <widget class="QLabel" name="label_19">
+     <property name="font">
+      <font>
+       <pointsize>20</pointsize>
+      </font>
+     </property>
+     <property name="text">
+      <string>Mod Browser</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="SlidingStackedWidget" name="ModBrowserStackedWidget">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="page">
+      <layout class="QVBoxLayout" name="verticalLayout">
+       <item>
+        <widget class="QListWidget" name="ModsList_2">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="contextMenuPolicy">
+          <enum>Qt::ContextMenuPolicy::ActionsContextMenu</enum>
+         </property>
+         <property name="alternatingRowColors">
+          <bool>true</bool>
+         </property>
+         <item>
+          <property name="text">
+           <string>Right click elements for more options</string>
+          </property>
+          <property name="flags">
+           <set>ItemIsDragEnabled|ItemIsUserCheckable</set>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>(Tip: You can also enable more sources in the settings)</string>
+          </property>
+          <property name="flags">
+           <set>ItemIsSelectable|ItemIsDragEnabled|ItemIsUserCheckable</set>
+          </property>
+         </item>
+        </widget>
+       </item>
+       <item>
+        <widget class="QTabWidget" name="tabWidget_2">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="tabPosition">
+          <enum>QTabWidget::TabPosition::South</enum>
+         </property>
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="tab_5">
+          <attribute name="title">
+           <string>Search</string>
+          </attribute>
+          <layout class="QHBoxLayout" name="horizontalLayout_11">
+           <item>
+            <widget class="QLineEdit" name="SearchModsInput_2">
+             <property name="placeholderText">
+              <string>Search</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QSpinBox" name="SearchModPageInput_2">
+             <property name="toolTip">
+              <string>Page</string>
+             </property>
+             <property name="minimum">
+              <number>1</number>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="SearchModsButton_2">
+             <property name="toolTip">
+              <string>Refresh Mods</string>
+             </property>
+             <property name="text">
+              <string/>
+             </property>
+             <property name="icon">
+              <iconset resource="../ll.qrc">
+               <normaloff>:/assets/img/icons/media-playback-start.png</normaloff>:/assets/img/icons/media-playback-start.png</iconset>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="tab_6">
+          <attribute name="title">
+           <string>Categories</string>
+          </attribute>
+          <layout class="QHBoxLayout" name="horizontalLayout_12">
+           <item>
+            <widget class="QComboBox" name="ModTypeCombo_2">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <item>
+              <property name="text">
+               <string>3D Models</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Assets</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Characters</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Custom Gametypes</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Lua</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Maps</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Misc</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Player Colors</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item>
+            <widget class="QSpinBox" name="ModPageInput_2">
+             <property name="toolTip">
+              <string>Page</string>
+             </property>
+             <property name="minimum">
+              <number>1</number>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="BrowseModsButton_2">
+             <property name="toolTip">
+              <string>Refresh Mods</string>
+             </property>
+             <property name="text">
+              <string/>
+             </property>
+             <property name="icon">
+              <iconset resource="../ll.qrc">
+               <normaloff>:/assets/img/icons/media-playback-start.png</normaloff>:/assets/img/icons/media-playback-start.png</iconset>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="page_2">
+      <layout class="QGridLayout" name="gridLayout">
+       <item row="9" column="3">
+        <widget class="QLineEdit" name="ModBrowserURLBar"/>
+       </item>
+       <item row="9" column="4">
+        <widget class="QToolButton" name="ModBrowserGoButton">
+         <property name="text">
+          <string>PushButton</string>
+         </property>
+         <property name="icon">
+          <iconset resource="../ll.qrc">
+           <normaloff>:/assets/img/icons/media-playback-start.png</normaloff>:/assets/img/icons/media-playback-start.png</iconset>
+         </property>
+        </widget>
+       </item>
+       <item row="9" column="2">
+        <widget class="QPushButton" name="ModBrowserRefreshButton">
+         <property name="text">
+          <string/>
+         </property>
+         <property name="icon">
+          <iconset resource="../ll.qrc">
+           <normaloff>:/assets/img/icons/view-refresh.png</normaloff>:/assets/img/icons/view-refresh.png</iconset>
+         </property>
+         <property name="flat">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item row="9" column="1">
+        <widget class="QPushButton" name="ModBrowserForwardButton">
+         <property name="text">
+          <string/>
+         </property>
+         <property name="icon">
+          <iconset resource="../ll.qrc">
+           <normaloff>:/assets/img/icons/go-forward.png</normaloff>:/assets/img/icons/go-forward.png</iconset>
+         </property>
+         <property name="flat">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item row="9" column="0">
+        <widget class="QPushButton" name="ModBrowserBackButton">
+         <property name="text">
+          <string/>
+         </property>
+         <property name="icon">
+          <iconset resource="../ll.qrc">
+           <normaloff>:/assets/img/icons/go-back.png</normaloff>:/assets/img/icons/go-back.png</iconset>
+         </property>
+         <property name="flat">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item row="8" column="0" colspan="6">
+        <widget class="Line" name="line">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item row="9" column="5">
+        <widget class="QPushButton" name="ModBrowserToListButton">
+         <property name="toolTip">
+          <string>To Mod list</string>
+         </property>
+         <property name="text">
+          <string/>
+         </property>
+         <property name="icon">
+          <iconset resource="../ll.qrc">
+           <normaloff>:/assets/img/icons/globe.png</normaloff>:/assets/img/icons/globe.png</iconset>
+         </property>
+         <property name="iconSize">
+          <size>
+           <width>24</width>
+           <height>24</height>
+          </size>
+         </property>
+         <property name="flat">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item row="7" column="0" colspan="6">
+        <widget class="QWebEngineView" name="ModBrowserWebView" native="true">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="palette">
+          <palette>
+           <active>
+            <colorrole role="WindowText">
+             <brush brushstyle="SolidPattern">
+              <color alpha="255">
+               <red>255</red>
+               <green>255</green>
+               <blue>255</blue>
+              </color>
+             </brush>
+            </colorrole>
+           </active>
+           <inactive>
+            <colorrole role="WindowText">
+             <brush brushstyle="SolidPattern">
+              <color alpha="255">
+               <red>255</red>
+               <green>255</green>
+               <blue>255</blue>
+              </color>
+             </brush>
+            </colorrole>
+           </inactive>
+           <disabled>
+            <colorrole role="WindowText">
+             <brush brushstyle="SolidPattern">
+              <color alpha="255">
+               <red>110</red>
+               <green>113</green>
+               <blue>115</blue>
+              </color>
+             </brush>
+            </colorrole>
+           </disabled>
+          </palette>
+         </property>
+         <property name="autoFillBackground">
+          <bool>true</bool>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">* {background-color: 1f1f1f;}</string>
+         </property>
+         <property name="url" stdset="0">
+          <url>
+           <string>about:blank</string>
+          </url>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>QWebEngineView</class>
+   <extends>QWidget</extends>
+   <header location="global">QtWebEngineWidgets/QWebEngineView</header>
+   <slots>
+    <signal>urlChanged(QString)</signal>
+    <slot>forward()</slot>
+    <slot>back()</slot>
+    <slot>reload()</slot>
+    <slot>setPage(QString)</slot>
+   </slots>
+  </customwidget>
+  <customwidget>
+   <class>SlidingStackedWidget</class>
+   <extends>QStackedWidget</extends>
+   <header>slidingstackedwidget.h</header>
+   <container>1</container>
+   <slots>
+    <slot>goNextPage()</slot>
+    <slot>goPrevPage()</slot>
+   </slots>
+  </customwidget>
+ </customwidgets>
+ <resources>
+  <include location="../ll.qrc"/>
+ </resources>
+ <connections>
+  <connection>
+   <sender>ModBrowserBackButton</sender>
+   <signal>clicked()</signal>
+   <receiver>ModBrowserWebView</receiver>
+   <slot>back()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>31</x>
+     <y>754</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>200</x>
+     <y>512</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>ModBrowserForwardButton</sender>
+   <signal>clicked()</signal>
+   <receiver>ModBrowserWebView</receiver>
+   <slot>forward()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>65</x>
+     <y>754</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>185</x>
+     <y>636</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>ModBrowserRefreshButton</sender>
+   <signal>clicked()</signal>
+   <receiver>ModBrowserWebView</receiver>
+   <slot>reload()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>107</x>
+     <y>754</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>172</x>
+     <y>695</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>ModBrowserWebView</sender>
+   <signal>urlChanged(QString)</signal>
+   <receiver>ModBrowserURLBar</receiver>
+   <slot>setText(QString)</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>469</x>
+     <y>603</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>551</x>
+     <y>753</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>ModBrowserURLBar</sender>
+   <signal>returnPressed()</signal>
+   <receiver>Dialog</receiver>
+   <slot>visitCurrentUrl()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>342</x>
+     <y>736</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>382</x>
+     <y>-26</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>ModBrowserGoButton</sender>
+   <signal>clicked()</signal>
+   <receiver>Dialog</receiver>
+   <slot>visitCurrentUrl()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>693</x>
+     <y>740</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>587</x>
+     <y>-14</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>ModBrowserToListButton</sender>
+   <signal>clicked()</signal>
+   <receiver>Dialog</receiver>
+   <slot>gotoList()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>731</x>
+     <y>733</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>726</x>
+     <y>-22</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>ModBrowserToListButton</sender>
+   <signal>clicked()</signal>
+   <receiver>ModBrowserStackedWidget</receiver>
+   <slot>goPrevPage()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>751</x>
+     <y>735</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>745</x>
+     <y>761</y>
+    </hint>
+   </hints>
+  </connection>
+ </connections>
+ <slots>
+  <slot>visitCurrentUrl()</slot>
+  <slot>gotoList()</slot>
+ </slots>
+</ui>
