@@ -462,17 +462,18 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
     def sort_order(self):
         return self._sort_order
 
-    def add_live_netgame(self, netgame, generation=None):
+    def add_live_netgame(self, netgame, generation=None, allow_unresponsive=False):
         """Admit a live result into this table.
 
         Rows are only added for responsive netgames, once per endpoint, and
         only when the result belongs to the current query generation.
-        Returns True when a row was inserted.
+        ``allow_unresponsive`` admits discovered endpoints that have not
+        answered a query yet. Returns True when a row was inserted.
         """
         if not self.is_current_generation(generation):
             return False
 
-        if self._serverinfo(netgame) is None:
+        if not allow_unresponsive and self._serverinfo(netgame) is None:
             return False
 
         key = getattr(netgame, "key", None)

@@ -3180,6 +3180,11 @@ class Ui_MainWindow(object):
 
         self.gridLayout_48.addWidget(self.VerboseServerinfoCheckbox, 1, 0, 1, 1)
 
+        self.ShowunresponsivenetgamesCheckbox = QCheckBox(self.groupBox_31)
+        self.ShowunresponsivenetgamesCheckbox.setObjectName(u"ShowunresponsivenetgamesCheckbox")
+
+        self.gridLayout_48.addWidget(self.ShowunresponsivenetgamesCheckbox, 2, 0, 1, 1)
+
 
         self.verticalLayout_34.addWidget(self.groupBox_31)
 
@@ -4043,6 +4048,7 @@ class Ui_MainWindow(object):
         self.label_19.setText(QCoreApplication.translate("MainWindow", u"User Agent", None))
         self.groupBox_31.setTitle(QCoreApplication.translate("MainWindow", u"Debug settings", None))
         self.VerboseServerinfoCheckbox.setText(QCoreApplication.translate("MainWindow", u"Show debug data from Netgame's ServerInfo packets", None))
+        self.ShowunresponsivenetgamesCheckbox.setText(QCoreApplication.translate("MainWindow", u"Show unresponsive Netgames in server browser", None))
         self.SaveSettingsButton.setText(QCoreApplication.translate("MainWindow", u"Save Settings", None))
     # retranslateUi
 

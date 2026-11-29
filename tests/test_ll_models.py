@@ -316,6 +316,23 @@ def test_add_live_netgame_rejects_duplicate_keys(qapp):
     assert model.rowCount() == 1
 
 
+def test_add_live_netgame_can_admit_unresponsive(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    assert model.add_live_netgame(
+        _make_netgame("127.0.0.1", 5029),
+        generation,
+        allow_unresponsive=True,
+    )
+    assert not model.add_live_netgame(
+        _make_netgame("127.0.0.1", 5029),
+        generation,
+        allow_unresponsive=True,
+    )
+    assert model.rowCount() == 1
+
+
 def test_add_live_netgame_rejects_stale_generation(qapp):
     model = NetgameTableModel()
     stale = model.begin_query()
@@ -375,6 +392,83 @@ def test_on_server_list_queries_unique_endpoints_and_shows_cached(qapp):
     }
     assert all(runnable.target_model is model for runnable in pool.started)
     assert all(runnable.generation == generation for runnable in pool.started)
+
+
+def test_on_server_list_hides_unresponsive_when_debug_off(qapp):
+    model = NetgameTableModel()
+    cache = NetgameCache()
+    pool = _DummyThreadPool()
+    window = _bare_main_window(model, cache=cache, pool=pool)
+    window.global_settings = {"devsettings": {"show_unresponsive_netgames": False}}
+
+    responsive = _make_netgame("127.0.0.1", 5029)
+    unresponsive = _make_netgame("127.0.0.1", 5030)
+    cache.get_or_create(responsive.key).serverinfo = object()
+
+    generation = model.begin_query()
+    window.on_server_list([responsive, unresponsive], model, generation)
+
+    assert model.rowCount() == 1
+    assert model.has_key(responsive.key)
+    assert not model.has_key(unresponsive.key)
+    assert len(pool.started) == 2
+
+
+def test_on_server_list_debug_admits_all_unique_endpoints(qapp):
+    model = NetgameTableModel()
+    pool = _DummyThreadPool()
+    window = _bare_main_window(model, pool=pool)
+    window.global_settings = {"devsettings": {"show_unresponsive_netgames": True}}
+
+    responsive = _make_netgame("127.0.0.1", 5029, responsive=True)
+    unresponsive = _make_netgame("127.0.0.1", 5030)
+    duplicate = _make_netgame("127.0.0.1", 5030)
+
+    generation = model.begin_query()
+    window.on_server_list([responsive, unresponsive, duplicate], model, generation)
+
+    assert model.rowCount() == 2
+    assert model.has_key(responsive.key)
+    assert model.has_key(unresponsive.key)
+    assert len(pool.started) == 2
+
+
+def test_debug_row_updates_in_place_without_duplicate(qapp):
+    model = NetgameTableModel()
+    pool = _DummyThreadPool()
+    window = _bare_main_window(model, pool=pool)
+    window.global_settings = {"devsettings": {"show_unresponsive_netgames": True}}
+
+    discovered = _make_netgame("127.0.0.1", 5029)
+    generation = model.begin_query()
+    window.on_server_list([discovered], model, generation)
+    assert model.rowCount() == 1
+
+    result = _make_netgame("127.0.0.1", 5029, responsive=True)
+    window.netgame_live_finish(result, model, generation)
+    window.netgame_update_finish([result])
+
+    assert model.rowCount() == 1
+    assert model.netgames[0]._status.serverinfo is not None
+
+
+def test_unanswered_debug_row_stays_visible_with_error(qapp):
+    model = NetgameTableModel()
+    pool = _DummyThreadPool()
+    window = _bare_main_window(model, pool=pool)
+    window.global_settings = {"devsettings": {"show_unresponsive_netgames": True}}
+
+    discovered = _make_netgame("127.0.0.1", 5029)
+    generation = model.begin_query()
+    window.on_server_list([discovered], model, generation)
+
+    result = _make_netgame("127.0.0.1", 5029)
+    window.netgame_live_finish(result, model, generation)
+    window.netgame_update_finish([result])
+
+    assert model.rowCount() == 1
+    assert model.netgames[0]._status.has_error
+    assert model.data(model.index(0, model.headers.index("Ping"))) is None
 
 
 def test_manual_refresh_keeps_failed_rows(qapp):
