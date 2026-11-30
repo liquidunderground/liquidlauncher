@@ -296,6 +296,18 @@ def test_begin_query_advances_generation_and_clears(qapp):
     assert not model.is_current_generation(first)
 
 
+def test_begin_query_marks_model_initialized(qapp):
+    model = NetgameTableModel()
+    assert not model.initialized
+
+    model.begin_query()
+    assert model.initialized
+
+    # A failed/empty query result must not make the model query again.
+    model.replaceNetgames([])
+    assert model.initialized
+
+
 def test_add_live_netgame_requires_serverinfo(qapp):
     model = NetgameTableModel()
     generation = model.begin_query()
@@ -666,3 +678,180 @@ def test_ping_update_fans_out_to_matching_rows_only(qapp):
     )
     assert bookmark_model.data(bookmark_model.index(match_row, ping_column)) == "42 ms"
     assert bookmark_model.data(bookmark_model.index(other_row, ping_column)) is None
+
+
+def _selection_window(server_count=2):
+    from ll_main import MainWindow
+
+    window = MainWindow.__new__(MainWindow)
+    window.ms_model = MasterServerTableModel()
+    for row in range(server_count):
+        window.ms_model.appendMasterserver(
+            {
+                "servername": f"S{row}",
+                "url": f"https://example.test/{row}",
+                "api": "snitch",
+            }
+        )
+
+    window.current_ms = None
+    window.current_netgame_table_model = NetgameTableModel()
+    window.netgame_bookmark_model = NetgameTableModel()
+    window.netgame_cache = NetgameCache()
+    window.thread_pool = _DummyThreadPool()
+    window.global_settings = {"current_ms": 0, "devsettings": {}}
+
+    table = QtWidgets.QTableView()
+    combo = QtWidgets.QComboBox()
+    combo.setModel(window.ms_model)
+    combo.currentIndexChanged.connect(window.change_current_ms)
+    window.ui = types.SimpleNamespace(
+        BrowseNetgameTable=table,
+        BrowseMSCombobox=combo,
+        MSStatusLabel=QtWidgets.QLabel(),
+        MasterServersTable=types.SimpleNamespace(resizeColumnsToContents=lambda: None),
+    )
+    return window
+
+
+def test_change_current_ms_queries_uninitialized_once(qapp):
+    window = _selection_window(2)
+    first = window.ms_model.get_NetgameTableModel(0)
+    second = window.ms_model.get_NetgameTableModel(1)
+
+    window.change_current_ms(0)
+    assert first.initialized
+    assert len(window.thread_pool.started) == 1
+    assert window.current_ms is window.ms_model.master_servers[0]
+    assert window.global_settings["current_ms"] == 0
+
+    window.change_current_ms(1)
+    assert second.initialized
+    assert len(window.thread_pool.started) == 2
+    assert window.current_ms is window.ms_model.master_servers[1]
+    assert window.global_settings["current_ms"] == 1
+
+    window.change_current_ms(0)
+    assert len(window.thread_pool.started) == 2
+    assert window.global_settings["current_ms"] == 0
+
+
+def test_failed_auto_query_does_not_requery_on_reselect(qapp):
+    window = _selection_window(2)
+    model = window.ms_model.get_NetgameTableModel(0)
+
+    window.change_current_ms(0)
+    assert len(window.thread_pool.started) == 1
+
+    # Simulate the auto-query completing without results.
+    window.on_server_list({}, model, model.query_generation)
+    window.change_current_ms(1)
+    window.change_current_ms(0)
+
+    assert len(window.thread_pool.started) == 2
+
+
+def test_change_current_ms_rejects_invalid_row(qapp):
+    window = _selection_window(2)
+    window.current_ms = window.ms_model.master_servers[0]
+
+    window.change_current_ms(-1)
+    assert window.current_ms is None
+    assert window.thread_pool.started == []
+
+    window.change_current_ms(99)
+    assert window.current_ms is None
+    assert window.thread_pool.started == []
+
+
+def test_restore_selection_clamps_saved_index(qapp):
+    window = _selection_window(3)
+    window.global_settings["current_ms"] = 99
+
+    row = window._restore_master_server_selection()
+
+    assert row == 2
+    assert window.current_ms is window.ms_model.master_servers[2]
+    assert window.global_settings["current_ms"] == 2
+    assert len(window.thread_pool.started) == 1
+    assert window.ui.BrowseMSCombobox.currentIndex() == 2
+
+    window.global_settings["current_ms"] = -4
+    assert window._restore_master_server_selection() == 0
+    assert window.global_settings["current_ms"] == 0
+    assert len(window.thread_pool.started) == 2
+
+    window.global_settings["current_ms"] = "bogus"
+    assert window._restore_master_server_selection() == 0
+    assert len(window.thread_pool.started) == 2
+
+
+def test_restore_selection_without_master_servers_stays_empty(qapp):
+    window = _selection_window(0)
+
+    assert window._restore_master_server_selection() is None
+    assert window.current_ms is None
+    assert window.current_netgame_table_model.rowCount() == 0
+    assert window.thread_pool.started == []
+    assert window.ui.BrowseMSCombobox.currentIndex() == -1
+
+
+def test_load_ms_list_restores_saved_index_and_queries_once(qapp):
+    window = _selection_window(0)
+    window.config = types.SimpleNamespace(
+        load_master_servers=lambda: [
+            {
+                "servername": f"S{row}",
+                "url": f"https://example.test/{row}",
+                "api": "snitch",
+            }
+            for row in range(3)
+        ]
+    )
+    window.global_settings["current_ms"] = 7
+
+    window.load_ms_list()
+
+    assert window.ms_model.rowCount() == 3
+    assert window.ui.BrowseMSCombobox.currentIndex() == 2
+    assert window.current_ms is window.ms_model.master_servers[2]
+    assert window.global_settings["current_ms"] == 2
+    assert len(window.thread_pool.started) == 1
+
+
+def test_selected_netgame_resolves_from_current_model(qapp):
+    window = _selection_window(1)
+    model = window.ms_model.get_NetgameTableModel(0)
+    generation = model.begin_query()
+    netgame = _make_netgame("127.0.0.1", 5029, responsive=True)
+    assert model.add_live_netgame(netgame, generation)
+
+    window.current_netgame_table_model = model
+    table = QtWidgets.QTableView()
+    table.setModel(model)
+    table.selectRow(0)
+
+    assert not hasattr(window, "master_server_list")
+    assert window._selected_netgame_for_table(table) is netgame
+
+
+def test_join_uses_selected_netgame_from_current_model(qapp, monkeypatch):
+    import ll_main
+
+    window = _selection_window(1)
+    model = window.ms_model.get_NetgameTableModel(0)
+    generation = model.begin_query()
+    netgame = _make_netgame("127.0.0.1", 5029, responsive=True)
+    assert model.add_live_netgame(netgame, generation)
+
+    window.current_netgame_table_model = model
+    window.ui.BrowseNetgameTable.setModel(model)
+    window.ui.BrowseNetgameTable.selectRow(0)
+    window.get_client_launch_command = lambda: ["srb2"]
+
+    launched = []
+    monkeypatch.setattr(ll_main.subprocess, "Popen", lambda args: launched.append(args))
+
+    window.join_selected_netgame_browse()
+
+    assert launched == [["srb2", "-connect", "127.0.0.1:5029"]]
