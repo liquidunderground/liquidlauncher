@@ -680,6 +680,199 @@ def test_ping_update_fans_out_to_matching_rows_only(qapp):
     assert bookmark_model.data(bookmark_model.index(other_row, ping_column)) is None
 
 
+def test_netgame_table_has_compact_five_column_layout(qapp):
+    model = NetgameTableModel()
+
+    assert model.headers == ["Status", "Name", "Gametype", "Players", "Ping"]
+    assert model.columnCount() == 5
+    for removed in ("Version", "Room", "Origin"):
+        assert removed not in model.headers
+
+
+def test_players_cell_formats_live_counts_and_blanks_incomplete(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    complete = _make_netgame("127.0.0.1", 5029, responsive=True)
+    complete.serverinfo = types.SimpleNamespace(numberofplayer=3, maxplayer=8)
+    missing_max = _make_netgame("127.0.0.1", 5030, responsive=True)
+    missing_max.serverinfo = types.SimpleNamespace(numberofplayer=3)
+    missing_current = _make_netgame("127.0.0.1", 5031, responsive=True)
+    missing_current.serverinfo = types.SimpleNamespace(maxplayer=8)
+
+    for netgame in (complete, missing_max, missing_current):
+        assert model.add_live_netgame(netgame, generation)
+
+    players_column = model.headers.index("Players")
+    rows = {
+        netgame.url: model.data(model.index(row, players_column))
+        for row, netgame in enumerate(model.netgames)
+    }
+    assert rows[complete.url] == "3/8"
+    assert rows[missing_max.url] is None
+    assert rows[missing_current.url] is None
+
+
+def test_players_sort_uses_current_then_max_and_unknown_last(qapp):
+    model = NetgameTableModel()
+    generation = model.begin_query()
+
+    two_of_eight = _make_netgame("127.0.0.1", 5029, responsive=True)
+    two_of_eight.serverinfo = types.SimpleNamespace(numberofplayer=2, maxplayer=8)
+    two_of_twelve = _make_netgame("127.0.0.1", 5030, responsive=True)
+    two_of_twelve.serverinfo = types.SimpleNamespace(numberofplayer=2, maxplayer=12)
+    five_of_eight = _make_netgame("127.0.0.1", 5031, responsive=True)
+    five_of_eight.serverinfo = types.SimpleNamespace(numberofplayer=5, maxplayer=8)
+    unknown = _make_netgame("127.0.0.1", 5032, responsive=True)
+
+    for netgame in (five_of_eight, unknown, two_of_twelve, two_of_eight):
+        assert model.add_live_netgame(netgame, generation)
+
+    players_column = model.headers.index("Players")
+    model.sort(players_column, Qt.SortOrder.AscendingOrder)
+    assert model.netgames == [two_of_eight, two_of_twelve, five_of_eight, unknown]
+
+    model.sort(players_column, Qt.SortOrder.DescendingOrder)
+    assert model.netgames == [five_of_eight, two_of_twelve, two_of_eight, unknown]
+
+
+def test_row_tooltip_prefers_live_values_and_omits_empty_room(qapp):
+    netgame = _make_netgame(
+        "127.0.0.1",
+        5029,
+        responsive=True,
+        name_plain="Master Name",
+        gametype="Coop",
+        game="SRB2",
+        version="2.2.15",
+        room="",
+        origin="https://ms.example/",
+    )
+    netgame.serverinfo = types.SimpleNamespace(
+        servername="Live Name",
+        gametypename="Race",
+        version="2.2.99",
+        application="SRB2",
+        numberofplayer=2,
+        maxplayer=8,
+    )
+    model = NetgameTableModel(netgames=[netgame])
+
+    tooltip = model.data(
+        model.index(0, model.headers.index("Name")),
+        Qt.ItemDataRole.ToolTipRole,
+    )
+
+    assert tooltip.splitlines() == [
+        "IP: 127.0.0.1:5029",
+        "Game: SRB2",
+        "Version: 2.2.99",
+        "Origin: https://ms.example/",
+    ]
+    assert model.data(model.index(0, model.headers.index("Name"))) == "Live Name"
+    assert model.data(model.index(0, model.headers.index("Gametype"))) == "Race"
+    assert model.data(model.index(0, model.headers.index("Players"))) == "2/8"
+
+
+def test_row_tooltip_includes_room_and_bracketed_ipv6(qapp):
+    netgame = _make_netgame(
+        "2001:db8::1",
+        5029,
+        responsive=True,
+        name_plain="Master Name",
+        gametype="Coop",
+        game="SRB2",
+        version="2.2.15",
+        room="Room A",
+        origin="https://ms.example/",
+    )
+    model = NetgameTableModel(netgames=[netgame])
+
+    tooltip = model.data(
+        model.index(0, model.headers.index("Gametype")),
+        Qt.ItemDataRole.ToolTipRole,
+    )
+
+    assert tooltip.splitlines() == [
+        "IP: [2001:db8::1]:5029",
+        "Game: SRB2",
+        "Version: 2.2.15",
+        "Room: Room A",
+        "Origin: https://ms.example/",
+    ]
+
+
+def test_status_cell_keeps_short_availability_tooltip(qapp):
+    netgame = _make_netgame("127.0.0.1", 5029, responsive=True)
+    netgame._status = NetgameStatus(netgame.key, serverinfo=netgame.serverinfo)
+    model = NetgameTableModel(netgames=[netgame])
+
+    tooltip = model.data(
+        model.index(0, model.headers.index("Status")),
+        Qt.ItemDataRole.ToolTipRole,
+    )
+
+    assert tooltip == "Available"
+    assert "IP:" not in tooltip
+
+
+def test_live_metadata_fans_out_to_matching_rows_only(qapp):
+    browse_model = NetgameTableModel()
+    bookmark_model = NetgameTableModel()
+    window = _bare_main_window(browse_model, bookmark_model=bookmark_model)
+
+    browse_generation = browse_model.begin_query()
+    bookmark_generation = bookmark_model.begin_query()
+
+    result = _make_netgame("127.0.0.1", 5029)
+    result.serverinfo = types.SimpleNamespace(
+        servername="Live Name",
+        gametypename="Race",
+        version="2.2.99",
+        application="SRB2",
+        numberofplayer=3,
+        maxplayer=8,
+    )
+    result.ping = 42
+    bookmark_match = _make_netgame("127.0.0.1", 5029, responsive=True,
+                                   name_plain="Old Name", gametype="Coop",
+                                   version="2.2.15", game="SRB2")
+    bookmark_other = _make_netgame("127.0.0.1", 5030, responsive=True,
+                                   name_plain="Other Name", gametype="Match",
+                                   version="2.2.14", game="SRB2")
+
+    assert browse_model.add_live_netgame(result, browse_generation)
+    assert bookmark_model.add_live_netgame(bookmark_match, bookmark_generation)
+    assert bookmark_model.add_live_netgame(bookmark_other, bookmark_generation)
+
+    window.netgame_update_finish([result])
+
+    name_column = browse_model.headers.index("Name")
+    gametype_column = browse_model.headers.index("Gametype")
+    players_column = browse_model.headers.index("Players")
+
+    assert browse_model.data(browse_model.index(0, name_column)) == "Live Name"
+    assert browse_model.data(browse_model.index(0, gametype_column)) == "Race"
+    assert browse_model.data(browse_model.index(0, players_column)) == "3/8"
+
+    match_row = next(
+        row for row in range(bookmark_model.rowCount())
+        if bookmark_model.getNetgameByRow(row).key == result.key
+    )
+    other_row = next(
+        row for row in range(bookmark_model.rowCount())
+        if bookmark_model.getNetgameByRow(row).key == bookmark_other.key
+    )
+
+    assert bookmark_model.data(bookmark_model.index(match_row, name_column)) == "Live Name"
+    assert bookmark_model.data(bookmark_model.index(match_row, gametype_column)) == "Race"
+    assert bookmark_model.data(bookmark_model.index(match_row, players_column)) == "3/8"
+    assert bookmark_model.data(bookmark_model.index(other_row, name_column)) == "Other Name"
+    assert bookmark_model.data(bookmark_model.index(other_row, gametype_column)) == "Match"
+    assert bookmark_model.data(bookmark_model.index(other_row, players_column)) is None
+    assert bookmark_model.rowCount() == 2
+
+
 def _selection_window(server_count=2):
     from ll_main import MainWindow
 

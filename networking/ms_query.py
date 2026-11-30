@@ -47,6 +47,16 @@ class Netgame():
             if key == "ping":
                 return self._status.ping
 
+            for live in (self._status.serverinfo, self._status.playerinfo):
+                if live is None:
+                    continue
+                if isinstance(live, dict):
+                    value = live.get(key)
+                else:
+                    value = getattr(live, key, None)
+                if value is not None:
+                    return value
+
         try:
             if self.playerinfo != None and key in self.playerinfo.__dict__.keys():
                 return self.playerinfo.__dict__[key]
@@ -153,7 +163,7 @@ class SnitchV1MasterServer(MasterServer):
                 port=row_parsed[1],
                 name_plain=urllib.parse.unquote(row_parsed[2]).encode('ascii', errors='ignore').decode(),
                 name=row_parsed[2],
-                gametype="[DUMMY]",
+                gametype="",
                 game="SRB2",
                 version=row_parsed[3],
                 room=row_parsed[4],
@@ -228,7 +238,7 @@ class SRB2HTTPMasterServer(MasterServer):
                     port=port,
                     name_plain=name,
                     name=netgame_data[2],
-                    gametype="[DUMMY]",
+                    gametype="",
                     game="SRB2",
                     version=version,
                     room=rooms[room_id],
@@ -336,7 +346,7 @@ def parse_server_line(url, server_string, room):
         port=port,
         name_plain=name,
         name=server_data[2],
-        gametype="[DUMMY]",
+        gametype="",
         game="SRB2",
         version=version,
         room=room,
@@ -442,7 +452,7 @@ def parse_snitch_data(url):
             port=row_parsed[1],
             name_plain=urllib.parse.unquote(row_parsed[2]).encode('ascii', errors='ignore').decode(),
             name=row_parsed[2],
-            gametype="[DUMMY]",
+            gametype="",
             game="SRB2",
             version=row_parsed[3],
             room=row_parsed[4],
