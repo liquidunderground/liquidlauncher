@@ -979,18 +979,86 @@ class MainWindow(QMainWindow):
 
     # Master server browser
 
+    def _valid_master_server_row(self, index):
+        """Return *index* as a row if it addresses a loaded master server."""
+        try:
+            row = int(index)
+        except (TypeError, ValueError):
+            return None
+
+        if 0 <= row < self.ms_model.rowCount():
+            return row
+        return None
+
+    def _clamp_master_server_index(self, index):
+        """Clamp a saved master-server index to the loaded range.
+
+        Returns None when no master servers are available.
+        """
+        row_count = self.ms_model.rowCount()
+        if row_count <= 0:
+            return None
+
+        try:
+            row = int(index)
+        except (TypeError, ValueError):
+            row = 0
+
+        return max(0, min(row, row_count - 1))
+
+    def _clear_current_ms(self):
+        self.current_ms = None
+        self.current_netgame_table_model = ll_models.NetgameTableModel()
+        self.ui.BrowseNetgameTable.setModel(self.current_netgame_table_model)
+        self.ui.BrowseNetgameTable.sortByColumn(
+            self.current_netgame_table_model.sort_column,
+            self.current_netgame_table_model.sort_order,
+        )
+
+    def _apply_master_server_selection(self, row, query_if_uninitialized=True):
+        """Select *row* and query it only when it has never been loaded."""
+        target_model = self.ms_model.get_NetgameTableModel(row)
+        self.current_netgame_table_model = target_model
+        self.ui.BrowseNetgameTable.setModel(target_model)
+        self.ui.BrowseNetgameTable.sortByColumn(
+            target_model.sort_column,
+            target_model.sort_order,
+        )
+        self.current_ms = self.ms_model.getMasterserverByRow(row)
+
+        if isinstance(getattr(self, "global_settings", None), dict):
+            self.global_settings["current_ms"] = row
+
+        if query_if_uninitialized and not target_model.initialized:
+            self.query_ms()
+
+    def _restore_master_server_selection(self):
+        """Restore the saved master-server index, clamped to the loaded rows."""
+        combo = self.ui.BrowseMSCombobox
+        saved_index = self.global_settings.get("current_ms", 0)
+        row = self._clamp_master_server_index(saved_index)
+
+        combo.blockSignals(True)
+        try:
+            combo.setCurrentIndex(-1 if row is None else row)
+        finally:
+            combo.blockSignals(False)
+
+        if row is None:
+            self._clear_current_ms()
+        else:
+            self._apply_master_server_selection(row)
+
+        return row
+
     def change_current_ms(self, index):
         print(f"change_current_ms({index})")
-        try:
-            self.current_netgame_table_model = self.ms_model.get_NetgameTableModel(index)
-            self.ui.BrowseNetgameTable.setModel(self.current_netgame_table_model)
-            self.ui.BrowseNetgameTable.sortByColumn(
-                self.current_netgame_table_model.sort_column,
-                self.current_netgame_table_model.sort_order,
-            )
-            self.current_ms = self.ms_model.getMasterserverByRow(index)
-        except Exception as e:
-            print("Unable to change MS: ",e)
+        row = self._valid_master_server_row(index)
+        if row is None:
+            self._clear_current_ms()
+            return
+
+        self._apply_master_server_selection(row)
 
 
     def query_ms(self):
@@ -1079,21 +1147,34 @@ class MainWindow(QMainWindow):
         return bool(devsettings.get("show_unresponsive_netgames", False))
 
     def join_selected_netgame_browse(self):
+        netgame = self._selected_netgame_for_table(self.ui.BrowseNetgameTable)
+        if netgame is None:
+            return
 
-        selection = self.ui.BrowseNetgameTable.currentRow()
-        ip_string = '{}:{}'.format(
-            self.master_server_list[selection].get("ip"),
-            self.master_server_list[selection].get("port") )
-        subprocess.Popen(self.get_client_launch_command() + ["-connect" , ip_string])
-        return
+        subprocess.Popen(self.get_client_launch_command() + ["-connect", netgame.url])
 
-    def _selected_browse_rows(self):
-        selection = self.ui.BrowseNetgameTable.selectionModel()
+    def _selected_rows(self, table):
+        selection = table.selectionModel()
         rows = {index.row() for index in selection.selectedIndexes()} if selection else set()
-        current_row = self.ui.BrowseNetgameTable.currentIndex().row()
+        current_row = table.currentIndex().row()
         if not rows and current_row >= 0:
             rows.add(current_row)
         return sorted(rows)
+
+    def _selected_browse_rows(self):
+        return self._selected_rows(self.ui.BrowseNetgameTable)
+
+    def _selected_netgame_for_table(self, table):
+        """Resolve the selected netgame from *table*'s current model."""
+        model = table.model()
+        if model is None:
+            return None
+
+        for row in self._selected_rows(table):
+            netgame = model.getNetgameByRow(row)
+            if netgame is not None:
+                return netgame
+        return None
 
     def _netgame_models(self):
         """All models that can hold netgames, without duplicates."""
@@ -1139,20 +1220,14 @@ class MainWindow(QMainWindow):
             self.thread_pool.start(NetgameThread([netgame]))
 
     def selected_netgame_info(self, table):
-        
-        # Filter out one index per row
-        indices = table.selectedIndexes()
-        rows = []
-        for i in indices:
-            if i.row() not in [r.row() for r in rows]:
-                rows = [*rows, i]
-        
-        for i in rows:
+        model = table.model()
+        if model is None:
+            return
 
-            netgame_table = i.model()
-            netgame = netgame_table.getNetgameByRow(i.row())
-
-            #serverinfo = netgame.get("serverinfo")  # Why do I need this?
+        for row in self._selected_rows(table):
+            netgame = model.getNetgameByRow(row)
+            if netgame is None:
+                continue
 
             ui_netgame = NetgameDialog(self)
             ui_netgame.setNetgame(netgame)
@@ -1161,7 +1236,6 @@ class MainWindow(QMainWindow):
             self.thread_pool.start(ng_thread)
             ng_thread.signalbus.netgame_update_finish.connect(ui_netgame.refresh)
             ui_netgame.show()
-            
 
         return
 
@@ -1346,28 +1420,35 @@ class MainWindow(QMainWindow):
     def load_ms_list(self):
         print("load_ms_list()")
 
-        self.ms_model.removeRows(0,self.ms_model.rowCount())
-
+        combo = self.ui.BrowseMSCombobox
+        combo.blockSignals(True)
         try:
-            toml_list = self.config.load_master_servers()
-        except ll_config.ConfigError as error:
-            alertArgs = {
-                "type" : "warning",
-                "title" : "Master Server loading error",
-                "message" : "Unable to load the master server list.",
-                "detailedText" : str(error),
-            }
-            self.alert(**alertArgs)
-            return
+            self.ms_model.removeRows(0,self.ms_model.rowCount())
 
-        print(f"TOML list: {toml_list}")
+            try:
+                toml_list = self.config.load_master_servers()
+            except ll_config.ConfigError as error:
+                alertArgs = {
+                    "type" : "warning",
+                    "title" : "Master Server loading error",
+                    "message" : "Unable to load the master server list.",
+                    "detailedText" : str(error),
+                }
+                self.alert(**alertArgs)
+                self._clear_current_ms()
+                return
 
-        self.global_settings["masterservers"] = toml_list
-        for ms in toml_list:
-            self.ms_model.appendMasterserver(ms)
+            print(f"TOML list: {toml_list}")
 
-        self.ui.MasterServersTable.resizeColumnsToContents()
-        
+            self.global_settings["masterservers"] = toml_list
+            for ms in toml_list:
+                self.ms_model.appendMasterserver(ms)
+
+            self.ui.MasterServersTable.resizeColumnsToContents()
+        finally:
+            combo.blockSignals(False)
+
+        self._restore_master_server_selection()
         return
 
 
@@ -1547,10 +1628,6 @@ class MainWindow(QMainWindow):
         self.load_ms_list() # Load MSes to be used
         self.load_bookmarked_netgames() # Load Bookmarks
         self.load_profile(self.global_settings["current_profile"])
-        try:
-            self.query_ms()  # populates master server list
-        except:
-            print("Querying master server failed.")
 
         return
 

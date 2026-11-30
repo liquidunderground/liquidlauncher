@@ -325,6 +325,7 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
         super(NetgameTableModel, self).__init__(parent=parent)
         
         self.query_generation = 0
+        self.initialized = False
 
         self._sort_column = self.headers.index("Ping")
         self._sort_order = Qt.SortOrder.AscendingOrder
@@ -335,8 +336,12 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
     def begin_query(self):
         """Start a new query generation and clear the table.
 
+        The table is marked initialized as soon as a query starts, so a
+        failed query does not cause the next selection to re-query.
+
         Returns the generation that results from this query must carry.
         """
+        self.initialized = True
         self.query_generation += 1
         self.replaceNetgames([])
         return self.query_generation
