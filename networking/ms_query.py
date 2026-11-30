@@ -158,15 +158,22 @@ class SnitchV1MasterServer(MasterServer):
         reader = csv.reader(lines, delimiter=',', quotechar='"')
         for row in lines:
             row_parsed = row.split(',')
+        
+            game_parsed = "SRB2"
+            if row_parsed[3] in ["SRB2Kart", "RingRacers"]:
+                game_parsed = "SRB2Kart"
+                if row_parsed[4] == "RingRacers":
+                    game_parsed = "RingRacers"
+
             netgame = Netgame(
                 ip=row_parsed[0],
                 port=row_parsed[1],
                 name_plain=urllib.parse.unquote(row_parsed[2]).encode('ascii', errors='ignore').decode(),
                 name=row_parsed[2],
                 gametype="",
-                game="SRB2",
-                version=row_parsed[3],
-                room=row_parsed[4],
+                game=game_parsed,
+                version=row_parsed[3] if row_parsed[3] not in ["SRB2Kart", "RingRacers"] else "",
+                room=row_parsed[4] if row_parsed[4] != "kart" else "",
                 origin=row_parsed[5],
                 api="snitch",
             )
