@@ -318,8 +318,8 @@ def unique_netgames(netgames):
 
 class NetgameTableModel(QtCore.QAbstractTableModel):
 
-    column_fields = ("status", "name", "gametype", "players", "ping")
-    headers = ["Status", "Name", "Gametype", "Players", "Ping"]
+    column_fields = ("status", "name", "game", "gametype", "players", "ping")
+    headers = ["Status", "Name", "Game", "Gametype", "Players", "Ping"]
 
     def __init__(self, parent=None, netgames=None, *args):
         super(NetgameTableModel, self).__init__(parent=parent)
@@ -685,6 +685,8 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
             field = self.column_fields[column]
             if field == "name":
                 return self._display_name(netgame)
+            if field == "game":
+                return netgame.get("game")
             if field == "gametype":
                 return self._display_gametype(netgame)
             if field == "players":
