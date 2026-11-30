@@ -28,7 +28,7 @@ class NetgameDialog(QtWidgets.QDialog):
         self.netgame = netgame
 
     def bookmark(self):
-        self.parent().bookmark(self.netgame)
+        self.parent().add_netgame_to_bookmarks(self.netgame.get("name_plain"), self.netgame.get("ip"), self.netgame.get("port"))
 
     @QtCore.Slot(list)
     def refresh(self, netgames:list):
@@ -128,8 +128,8 @@ class NetgameDialog(QtWidgets.QDialog):
 
                 self.ui.FilesTable.addItem(item)
 
-            self.ui.PlayersAndFiles.setTabText(0, f"Players ({serverinfo.__dict__["numberofplayer"]}/{serverinfo.__dict__["maxplayer"]})")
-            self.ui.PlayersAndFiles.setTabText(1, f"Files ({len(realfiles)})")
+            self.ui.PlayersAndFiles.setTabText(1, f"Players ({serverinfo.__dict__["numberofplayer"]}/{serverinfo.__dict__["maxplayer"]})")
+            self.ui.PlayersAndFiles.setTabText(2, f"Files ({len(realfiles)})")
 
             self.ui.PlayersAndFiles.show()
 
