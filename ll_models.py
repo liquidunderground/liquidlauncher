@@ -318,8 +318,8 @@ def unique_netgames(netgames):
 
 class NetgameTableModel(QtCore.QAbstractTableModel):
 
-    column_fields = ("status", "name", "gametype", "version", "room", "origin", "ping")
-    headers = ["Status", "Name", "Gametype", "Version", "Room", "Origin", "Ping"]
+    column_fields = ("status", "name", "gametype", "players", "ping")
+    headers = ["Status", "Name", "Gametype", "Players", "Ping"]
 
     def __init__(self, parent=None, netgames=None, *args):
         super(NetgameTableModel, self).__init__(parent=parent)
@@ -370,6 +370,81 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
         except (TypeError, ValueError):
             return None
 
+    @staticmethod
+    def _field_value(netgame, field):
+        getter = getattr(netgame, "get", None)
+        if callable(getter):
+            return getter(field)
+        return getattr(netgame, field, None)
+
+    @staticmethod
+    def _master_value(netgame, field):
+        values = getattr(netgame, "__dict__", None)
+        if isinstance(values, dict) and field in values:
+            return values[field]
+        return getattr(netgame, field, None)
+
+    @classmethod
+    def _live_value(cls, netgame, field):
+        serverinfo = cls._serverinfo(netgame)
+        if serverinfo is None:
+            return None
+        if isinstance(serverinfo, dict):
+            return serverinfo.get(field)
+        return getattr(serverinfo, field, None)
+
+    @classmethod
+    def _display_name(cls, netgame):
+        live = cls._live_value(netgame, "servername")
+        if live:
+            return live
+        return (cls._master_value(netgame, "name_plain")
+                or cls._master_value(netgame, "name"))
+
+    @classmethod
+    def _display_gametype(cls, netgame):
+        live = cls._live_value(netgame, "gametypename")
+        if live:
+            return live
+        # Fall back to numeric gametype
+        live = cls._live_value(netgame, "gametype")
+        if live:
+            return f"Unknown ({live})"
+        return cls._master_value(netgame, "gametype")
+
+    @classmethod
+    def _player_counts(cls, netgame):
+        current = cls._live_value(netgame, "numberofplayer")
+        maximum = cls._live_value(netgame, "maxplayer")
+        if current is None or maximum is None:
+            return None
+        try:
+            return int(current), int(maximum)
+        except (TypeError, ValueError):
+            return None
+
+    @classmethod
+    def _row_tooltip(cls, netgame):
+        ip = getattr(netgame, "url", None)
+        if not ip:
+            ip = f"{cls._master_value(netgame, 'ip')}:{cls._master_value(netgame, 'port')}"
+
+        game = (cls._live_value(netgame, "game")
+                or cls._live_value(netgame, "application")
+                or cls._master_value(netgame, "game")
+                or "")
+        version = (cls._live_value(netgame, "version")
+                   or cls._master_value(netgame, "version")
+                   or "")
+        room = cls._master_value(netgame, "room")
+        origin = cls._master_value(netgame, "origin")
+
+        lines = [f"IP: {ip}", f"Game: {game}", f"Version: {version}"]
+        if room not in (None, ""):
+            lines.append(f"Room: {room}")
+        lines.append(f"Origin: {'' if origin is None else origin}")
+        return "\n".join(lines)
+
     def _sort_value(self, netgame, field):
         if field == "status":
             status = getattr(netgame, "_status", None)
@@ -385,14 +460,18 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
                 return (1, 0.0)
             return (0, ping)
 
-        getter = getattr(netgame, "get", None)
-        if callable(getter):
-            if field == "name":
-                value = getter("name_plain") or getter("name")
-            else:
-                value = getter(field)
+        if field == "players":
+            counts = self._player_counts(netgame)
+            if counts is None:
+                return (1, 0, 0)
+            return (0, counts[0], counts[1])
+
+        if field == "name":
+            value = self._display_name(netgame)
+        elif field == "gametype":
+            value = self._display_gametype(netgame)
         else:
-            value = getattr(netgame, field, None)
+            value = self._field_value(netgame, field)
 
         text = "" if value is None else str(value)
         return (1, "") if text == "" else (0, text.casefold())
@@ -414,6 +493,18 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
                     unknown.append(netgame)
                 else:
                     known.append((ping, netgame))
+            known.sort(key=lambda item: item[0], reverse=reverse)
+            return [netgame for _, netgame in known] + unknown
+
+        if field == "players":
+            known = []
+            unknown = []
+            for netgame in netgames:
+                counts = self._player_counts(netgame)
+                if counts is None:
+                    unknown.append(netgame)
+                else:
+                    known.append((counts, netgame))
             known.sort(key=lambda item: item[0], reverse=reverse)
             return [netgame for _, netgame in known] + unknown
 
@@ -587,14 +678,22 @@ class NetgameTableModel(QtCore.QAbstractTableModel):
                 return tooltip
             return None
 
+        if role == Qt.ItemDataRole.ToolTipRole:
+            return self._row_tooltip(netgame)
+
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
             field = self.column_fields[column]
             if field == "name":
-                return netgame.get("name_plain") or netgame.get("name")
+                return self._display_name(netgame)
+            if field == "gametype":
+                return self._display_gametype(netgame)
+            if field == "players":
+                counts = self._player_counts(netgame)
+                return None if counts is None else f"{counts[0]}/{counts[1]}"
             if field == "ping":
                 ping = self._ping_value(netgame)
                 return None if ping is None else f"{round(ping)} ms"
-            return netgame.get(field)
+            return self._field_value(netgame, field)
 
         return None
 
